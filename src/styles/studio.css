@@ -1445,13 +1445,17 @@
 .craft-sheet-scroll,
 .workspace-scroll {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   background: #ffffff;
 }
 
 .craft-sheet-inner {
   padding: 28px 36px 48px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .craft-sheet-header {

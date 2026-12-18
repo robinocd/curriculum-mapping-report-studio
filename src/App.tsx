@@ -106,8 +106,153 @@ function triggerBlobDownload(
   return blob.size;
 }
 
+const SCREEN_TO_QUERY: Record<ScreenId, string> = {
+  dashboard: 'dashboard',
+  setup: 'setup',
+  explorer: 'explorer',
+  details: 'explorer',
+  workspace: 'review',
+  validation: 'validation',
+  configuration: 'config',
+  preview: 'preview',
+  export: 'export',
+  confirmation: 'confirmation',
+};
+
+function parseInitialUrlState() {
+  const params = new URLSearchParams(
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+  const rawScreen = (params.get('screen') ?? '').trim().toLowerCase();
+  const rawTag = (params.get('tag') ?? '').trim().toUpperCase();
+  const rawCollapsed = (params.get('collapsed') ?? '').trim().toLowerCase();
+  const rawFormat = (params.get('format') ?? '').trim().toLowerCase();
+
+  let screen: ScreenId = 'dashboard';
+  switch (rawScreen) {
+    case 'setup':
+      screen = 'setup';
+      break;
+    case 'explorer':
+    case 'details':
+      screen = 'explorer';
+      break;
+    case 'review':
+    case 'workspace':
+      screen = 'workspace';
+      break;
+    case 'validation':
+      screen = 'validation';
+      break;
+    case 'config':
+    case 'configuration':
+      screen = 'configuration';
+      break;
+    case 'preview':
+      screen = 'preview';
+      break;
+    case 'export':
+      screen = 'export';
+      break;
+    case 'confirmation':
+      screen = 'confirmation';
+      break;
+    case 'dashboard':
+    default:
+      screen = 'dashboard';
+      break;
+  }
+
+  const defaultScoped = resolveScopedTags(DEFAULT_SETUP);
+  const matchedTag = rawTag
+    ? defaultScoped.find(
+        (t) => t.id.toUpperCase() === rawTag || t.code.toUpperCase() === rawTag
+      )
+    : undefined;
+
+  const selectedTagId =
+    matchedTag?.id ?? (screen === 'validation' ? 'BF-203' : 'BF-101');
+
+  const rightInspectorOpen =
+    screen === 'explorer' || screen === 'workspace' || screen === 'validation';
+
+  const inspectorTab: StudioInspectorTab =
+    screen === 'configuration'
+      ? 'config'
+      : screen === 'explorer' || screen === 'workspace' || screen === 'validation'
+        ? 'details'
+        : 'info';
+
+  const expandedIds =
+    rawCollapsed === 'all'
+      ? new Set<string>()
+      : new Set<string>(['BF-000', 'BF-100', 'CP-000', 'CP-100', 'PH-000']);
+
+  if (matchedTag && rawCollapsed !== 'all') {
+    const byId = new Map(defaultScoped.map((t) => [t.id, t]));
+    let curr = matchedTag.parentId ? byId.get(matchedTag.parentId) : undefined;
+    while (curr) {
+      expandedIds.add(curr.id);
+      curr = curr.parentId ? byId.get(curr.parentId) : undefined;
+    }
+  }
+
+  const exportSettings: ExportSettingsState = {
+    ...DEFAULT_EXPORT_SETTINGS,
+    format: rawFormat === 'csv' ? 'csv' : 'pdf',
+  };
+
+  let exportResult: ExportResult | null = null;
+  if (screen === 'confirmation') {
+    const flags = deriveValidationFlags(defaultScoped);
+    const dateLabel = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date());
+    const timestamp = new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date());
+    const pdfBytes = buildReportPdfBytes({
+      setup: DEFAULT_SETUP,
+      config: DEFAULT_CONFIG,
+      exportSettings: DEFAULT_EXPORT_SETTINGS,
+      includedTags: defaultScoped,
+      collapsedAtExportCount: 37,
+      flags,
+      reviewedFlagIds: new Set(),
+      generatedDateLabel: dateLabel,
+    });
+    exportResult = {
+      status: 'success',
+      format: 'pdf',
+      fileName: '2026-2027-ugme-comprehensive-tag-mapping-report-v2026.2.pdf',
+      timestamp,
+      includedTagCount: defaultScoped.length,
+      collapsedAtExportCount: 37,
+      byteSize: pdfBytes.byteLength,
+      pdfBytes: new Uint8Array(pdfBytes),
+      pageSize: 'letter',
+      orientation: 'portrait',
+    };
+  }
+
+  return {
+    screen,
+    selectedTagId,
+    rightInspectorOpen,
+    inspectorTab,
+    expandedIds,
+    exportSettings,
+    exportResult,
+  };
+}
+
 export function App() {
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
+  const initialUrlState = useMemo(() => parseInitialUrlState(), []);
+
+  const [activeScreen, setActiveScreen] = useState<ScreenId>(initialUrlState.screen);
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>('reports');
   const [reports, setReports] = useState<SavedReport[]>(INITIAL_SAVED_REPORTS);
   const [activeReportId, setActiveReportId] = useState<string | null>(
@@ -117,19 +262,28 @@ export function App() {
 
   const [setup, setSetup] = useState<ReportSetupState>(DEFAULT_SETUP);
   const [config, setConfig] = useState<ReportConfigState>(DEFAULT_CONFIG);
-  const [exportSettings, setExportSettings] =
-    useState<ExportSettingsState>(DEFAULT_EXPORT_SETTINGS);
-  const [exportResult, setExportResult] = useState<ExportResult | null>(null);
+  const [exportSettings, setExportSettings] = useState<ExportSettingsState>(
+    initialUrlState.exportSettings
+  );
+  const [exportResult, setExportResult] = useState<ExportResult | null>(
+    initialUrlState.exportResult
+  );
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
-    () => new Set(['BF-000', 'BF-100', 'CP-000', 'CP-100', 'PH-000'])
+    () => initialUrlState.expandedIds
   );
 
   const [excludedTagIds, setExcludedTagIds] = useState<Set<string>>(() => new Set());
 
-  const [selectedTagId, setSelectedTagId] = useState<string | null>('BF-101');
-  const [rightInspectorOpen, setRightInspectorOpen] = useState<boolean>(true);
-  const [inspectorTab, setInspectorTab] = useState<StudioInspectorTab>('details');
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(
+    initialUrlState.selectedTagId
+  );
+  const [rightInspectorOpen, setRightInspectorOpen] = useState<boolean>(
+    initialUrlState.rightInspectorOpen
+  );
+  const [inspectorTab, setInspectorTab] = useState<StudioInspectorTab>(
+    initialUrlState.inspectorTab
+  );
   const [starredReportIds, setStarredReportIds] = useState<Set<string>>(
     () => new Set([INITIAL_SAVED_REPORTS[0].id])
   );
@@ -182,6 +336,9 @@ export function App() {
     document.title = `${SCREEN_DOC_TITLES[activeScreen]} | Curriculum Mapping Report Studio`;
     if (prevScreenRef.current !== activeScreen) {
       prevScreenRef.current = activeScreen;
+      const targetSlug = SCREEN_TO_QUERY[activeScreen];
+      const nextUrl = `${window.location.pathname}?screen=${targetSlug}`;
+      window.history.replaceState(null, '', nextUrl);
       const heading = document.getElementById('main-heading');
       if (heading) {
         heading.focus({ preventScroll: true });
