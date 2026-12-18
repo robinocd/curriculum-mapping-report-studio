@@ -1768,3 +1768,73 @@
   position: relative;
   z-index: 1;
 }
+
+/* ==========================================================================
+   FINAL POLISH: PINNED CARD INTERACTIVE ROWS & 1280x800 LAPTOP RESPONSIVENESS
+   ========================================================================== */
+.craft-pinned-row--interactive {
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 85ms ease;
+}
+
+.craft-pinned-row--interactive:hover {
+  background: var(--accent-blue-tint);
+  color: var(--accent-blue-text);
+}
+
+@media (max-width: 1360px) {
+  .craft-shell.is-studio .craft-sidebar {
+    width: 224px;
+    min-width: 224px;
+  }
+
+  .craft-studio-inspector {
+    width: 248px;
+    min-width: 248px;
+  }
+
+  .craft-sheet-inner {
+    padding: 22px 24px 40px;
+  }
+
+  .craft-sheet-toolbar {
+    gap: 8px;
+  }
+
+  .craft-filter-pill {
+    padding: 0 8px !important;
+    font-size: 12px !important;
+  }
+
+  .linear-inline-search {
+    width: 140px !important;
+  }
+
+  .craft-preview-outline-bar {
+    padding: 10px 28px;
+  }
+
+  .preview-doc-inner {
+    padding: 24px 28px 56px;
+  }
+
+  .linear-settings-page {
+    padding: 28px 28px 48px;
+  }
+
+  .linear-setting-control {
+    width: 320px;
+  }
+}
+
+@media print {
+  .craft-preview-outline-bar,
+  .craft-studio-inspector,
+  .craft-sidebar,
+  .craft-topbar {
+    display: none !important;
+  }
+}

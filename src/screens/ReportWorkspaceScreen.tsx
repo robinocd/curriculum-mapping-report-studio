@@ -222,11 +222,11 @@ export function ReportWorkspaceScreen({
             <CheckCircle2 size={15} strokeWidth={1.9} aria-hidden="true" />
             <span>
               <strong>
-                All {includedTags.length} of {scopedTags.length} tags included in export
+                {includedTags.length} of {scopedTags.length} tags included
               </strong>
               {collapsedButIncludedCount > 0
-                ? ` · ${collapsedButIncludedCount} collapsed rows remain preserved`
-                : ' · all nested levels visible and preserved'}
+                ? ` — including ${collapsedButIncludedCount} rows collapsed on screen`
+                : ' — all nested levels expanded'}
             </span>
           </div>
           {excludedTagIds.size > 0 && (

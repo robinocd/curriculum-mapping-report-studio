@@ -50,7 +50,6 @@ export interface WorkflowStepDef {
 export const WORKFLOW_STEPS: WorkflowStepDef[] = [
   { id: 'setup', label: 'Setup' },
   { id: 'explorer', label: 'Mapping Explorer' },
-  { id: 'details', label: 'Mapping Details' },
   { id: 'workspace', label: 'Full Mapping Review' },
   { id: 'validation', label: 'Review & Validation' },
   { id: 'configuration', label: 'Configuration' },
@@ -173,9 +172,15 @@ export function AppShell({
   }, [quickOpen]);
 
   const activeVersion = MAP_VERSIONS.find((v) => v.id === mapVersionId);
-  const activeStepIndex = WORKFLOW_STEPS.findIndex((s) => s.id === activeScreen);
+  const normalizedScreen: ScreenId = activeScreen === 'details' ? 'explorer' : activeScreen;
+  const activeStepIndex = WORKFLOW_STEPS.findIndex((s) => s.id === normalizedScreen);
   const isDashboard = activeScreen === 'dashboard';
-  const isHierarchyScreen =
+  const isTreeOrListScreen =
+    activeScreen === 'explorer' ||
+    activeScreen === 'details' ||
+    activeScreen === 'workspace' ||
+    activeScreen === 'validation';
+  const isHierarchyTreeScreen =
     activeScreen === 'explorer' || activeScreen === 'details' || activeScreen === 'workspace';
 
   const starredReports = useMemo(
@@ -286,16 +291,14 @@ export function AppShell({
               <button
                 type="button"
                 className="craft-quickopen-trigger"
-                aria-label="Open quick search for reports, tags, and maps"
+                aria-label="Search reports, tags, maps (Command K)"
                 onClick={() => setQuickOpen(true)}
               >
                 <Search size={13.5} strokeWidth={1.7} aria-hidden="true" />
-                <span>Open</span>
                 <span
                   style={{
-                    marginLeft: 'auto',
-                    fontSize: 11.5,
-                    color: 'var(--text-muted)',
+                    flex: 1,
+                    textAlign: 'left',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -303,6 +306,9 @@ export function AppShell({
                 >
                   Search reports, tags, maps...
                 </span>
+                <kbd className="kbd-hint" aria-hidden="true">
+                  ⌘K
+                </kbd>
               </button>
             </div>
 
@@ -851,37 +857,37 @@ export function AppShell({
                     <nav aria-label="Report workflow steps">
                       <ol className="craft-nav-list">
                         {WORKFLOW_STEPS.map((step, idx) => {
-                          const isActive = activeScreen === step.id;
-                          const isCompleted = activeStepIndex > idx;
-                          const isDisabled =
-                            (!hasActiveSession && step.id !== 'setup') ||
-                            (step.id === 'confirmation' && !hasExported);
+                      const isActive = normalizedScreen === step.id;
+                      const isCompleted = activeStepIndex > idx;
+                      const isDisabled =
+                        (!hasActiveSession && step.id !== 'setup') ||
+                        (step.id === 'confirmation' && !hasExported);
 
-                          return (
-                            <li key={step.id}>
-                              <button
-                                type="button"
-                                className={`craft-studio-row ${isActive ? 'is-active' : ''}`}
-                                aria-current={isActive ? 'step' : undefined}
-                                disabled={isDisabled}
-                                onClick={() => onNavigate(step.id)}
+                      return (
+                        <li key={step.id}>
+                          <button
+                            type="button"
+                            className={`craft-studio-row ${isActive ? 'is-active' : ''}`}
+                            aria-current={isActive ? 'step' : undefined}
+                            disabled={isDisabled}
+                            onClick={() => onNavigate(step.id)}
+                          >
+                            {getStepIcon(step.id)}
+                            <span className="craft-nav-item-label">{step.label}</span>
+                            {step.id === 'validation' && hasActiveSession && unreviewedFlagCount > 0 ? (
+                              <span
+                                className="craft-nav-badge"
+                                aria-label={`${unreviewedFlagCount} items needing review`}
                               >
-                                {getStepIcon(step.id)}
-                                <span className="craft-nav-item-label">{step.label}</span>
-                                {step.id === 'validation' && hasActiveSession && unreviewedFlagCount > 0 ? (
-                                  <span
-                                    className="craft-nav-badge"
-                                    aria-label={`${unreviewedFlagCount} items needing review`}
-                                  >
-                                    {unreviewedFlagCount}
-                                  </span>
-                                ) : isCompleted ? (
-                                  <Check size={13} strokeWidth={2.2} color="#34c759" aria-hidden="true" />
-                                ) : null}
-                              </button>
-                            </li>
-                          );
-                        })}
+                                {unreviewedFlagCount}
+                              </span>
+                            ) : isCompleted ? (
+                              <Check size={13} strokeWidth={2.2} color="#34c759" aria-hidden="true" />
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
                       </ol>
                     </nav>
                   </>
@@ -948,52 +954,54 @@ export function AppShell({
                 )}
               </div>
 
-              {/* Exact Craft 56 Bottom-Left Floating Capsule */}
-              <div className="craft-studio-floating-switcher">
-                {isHierarchyScreen ? (
-                  <div className="craft-studio-pill-switch" role="group" aria-label="Hierarchy expand controls">
-                    <button
-                      type="button"
-                      className="craft-studio-pill-opt"
-                      title="Expand all hierarchy levels"
-                      aria-label="Expand all hierarchy levels"
-                      onClick={onExpandAll}
-                    >
-                      <ChevronsUpDown size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="craft-studio-pill-opt"
-                      title="Collapse all hierarchy levels"
-                      aria-label="Collapse all hierarchy levels"
-                      onClick={onCollapseAll}
-                    >
-                      <ChevronsDownUp size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="craft-studio-pill-switch" role="group" aria-label="Switch table or document view">
-                    <button
-                      type="button"
-                      className="craft-studio-pill-opt"
-                      title="Full Mapping Review (Table View)"
-                      aria-label="Table View"
-                      onClick={() => onNavigate('workspace')}
-                    >
-                      <TableProperties size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className={`craft-studio-pill-opt ${activeScreen === 'preview' ? 'is-active' : ''}`}
-                      title="Report Preview (Document View)"
-                      aria-label="Document View"
-                      onClick={() => onNavigate('preview')}
-                    >
-                      <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-              </div>
+              {/* Floating Bottom-Left Capsule ONLY on Hierarchy/List Screens */}
+              {isTreeOrListScreen && (
+                <div className="craft-studio-floating-switcher">
+                  {isHierarchyTreeScreen ? (
+                    <div className="craft-studio-pill-switch" role="group" aria-label="Hierarchy expand controls">
+                      <button
+                        type="button"
+                        className="craft-studio-pill-opt"
+                        title="Expand all hierarchy levels"
+                        aria-label="Expand all hierarchy levels"
+                        onClick={onExpandAll}
+                      >
+                        <ChevronsUpDown size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="craft-studio-pill-opt"
+                        title="Collapse all hierarchy levels"
+                        aria-label="Collapse all hierarchy levels"
+                        onClick={onCollapseAll}
+                      >
+                        <ChevronsDownUp size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="craft-studio-pill-switch" role="group" aria-label="Quick view toggle">
+                      <button
+                        type="button"
+                        className="craft-studio-pill-opt"
+                        title="Open Mapping Explorer"
+                        aria-label="Open Mapping Explorer"
+                        onClick={() => onNavigate('explorer')}
+                      >
+                        <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="craft-studio-pill-opt"
+                        title="Open Full Mapping Review"
+                        aria-label="Open Full Mapping Review"
+                        onClick={() => onNavigate('workspace')}
+                      >
+                        <TableProperties size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </aside>

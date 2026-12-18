@@ -35,10 +35,12 @@ interface DashboardScreenProps {
   section: DashboardSection;
   reports: SavedReport[];
   starredReportIds: Set<string>;
+  baselineFlagCount: number;
   onSelectSection: (section: DashboardSection) => void;
   onToggleStar: (reportId: string) => void;
   onCreateNew: (presetVersionId?: string) => void;
   onOpenReport: (reportId: string) => void;
+  onInspectPinnedFlag: (reportId: string, tagId: string) => void;
   onDuplicateReport: (reportId: string) => void;
   onDeleteReport: (reportId: string) => void;
   onRestoreReports: () => void;
@@ -139,10 +141,12 @@ export function DashboardScreen({
   section,
   reports,
   starredReportIds,
+  baselineFlagCount,
   onSelectSection,
   onToggleStar,
   onCreateNew,
   onOpenReport,
+  onInspectPinnedFlag,
   onDuplicateReport,
   onDeleteReport,
   onRestoreReports,
@@ -546,7 +550,9 @@ export function DashboardScreen({
                       <h2 className="craft-pinned-title">{pinnedReport.name}</h2>
                       <div className="craft-pinned-sub">
                         {pinnedReport.mapVersionId} · {baselineFlags.tags.length} tags ·{' '}
-                        {baselineFlags.flags.length} items flagged
+                        {baselineFlagCount > 0
+                          ? `${baselineFlagCount} items flagged`
+                          : 'all flags reviewed'}
                       </div>
                     </div>
                     <CircularProgressRing percent={baselineFlags.mappedPct} size={26} />
@@ -554,14 +560,32 @@ export function DashboardScreen({
 
                   <div className="craft-pinned-items">
                     {baselineFlags.flags.slice(0, 4).map((flag) => (
-                      <div key={flag.id} className="craft-pinned-row">
+                      <div
+                        key={flag.id}
+                        role="button"
+                        tabIndex={0}
+                        className="craft-pinned-row craft-pinned-row--interactive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspectPinnedFlag(pinnedReport.id, flag.tagId);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onInspectPinnedFlag(pinnedReport.id, flag.tagId);
+                          }
+                        }}
+                      >
                         <input
                           type="checkbox"
-                          tabIndex={-1}
-                          readOnly
                           checked={false}
-                          aria-hidden="true"
-                          onClick={(e) => e.stopPropagation()}
+                          readOnly
+                          aria-label={`Inspect flagged tag ${flag.tagCode} ${flag.tagTitle}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onInspectPinnedFlag(pinnedReport.id, flag.tagId);
+                          }}
                         />
                         <span className="craft-pinned-row-text">
                           <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--text-muted)', marginRight: 6 }}>

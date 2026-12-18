@@ -346,7 +346,13 @@ export function ReportDocumentView({
 
       {config.reportNotes.trim() && (
         <div className="quiet-note-block" style={{ marginBottom: 8 }}>
-          <strong style={{ display: 'block', color: 'var(--text-primary)', marginBottom: 2 }}>
+          <strong
+            style={{
+              color: 'var(--text-primary)',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
             Coordinator Notes
           </strong>
           <span>{config.reportNotes}</span>

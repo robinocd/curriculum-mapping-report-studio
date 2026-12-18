@@ -165,6 +165,17 @@ export function App() {
     [validationFlags, reviewedFlagIds]
   );
 
+  const baselineFlagCount = useMemo(() => {
+    if (activeReportId === 'rep-2026-annual') {
+      return unreviewedFlagCount;
+    }
+    const baselineReport = reports.find((r) => r.id === 'rep-2026-annual');
+    const tags = resolveScopedTags(DEFAULT_SETUP);
+    const flags = deriveValidationFlags(tags);
+    const reviewed = new Set(baselineReport?.reviewedFlagIds ?? []);
+    return flags.filter((f) => !reviewed.has(f.id)).length;
+  }, [activeReportId, unreviewedFlagCount, reports]);
+
   const prevScreenRef = useRef<ScreenId>(activeScreen);
 
   useEffect(() => {
@@ -201,25 +212,31 @@ export function App() {
   };
 
   const navigateTo = (screen: ScreenId) => {
-    if (screen === 'details' || screen === 'explorer' || screen === 'workspace') {
+    const targetScreen: ScreenId = screen === 'details' ? 'explorer' : screen;
+    if (targetScreen === 'explorer' || targetScreen === 'workspace') {
       if (!selectedTagId || !scopedTags.some((t) => t.id === selectedTagId)) {
         const preferred = scopedTags.find((t) => t.level === 2) ?? scopedTags[0];
         if (preferred) setSelectedTagId(preferred.id);
       }
       setInspectorTab('details');
       setRightInspectorOpen(true);
-    } else if (screen === 'validation') {
+    } else if (targetScreen === 'validation') {
       setSelectedTagId(validationFlags[0]?.tagId ?? null);
       setInspectorTab('details');
       setRightInspectorOpen(false);
-    } else if (screen === 'configuration') {
+    } else if (targetScreen === 'configuration') {
       setInspectorTab('config');
       setRightInspectorOpen(false);
-    } else if (screen === 'preview' || screen === 'setup' || screen === 'export' || screen === 'confirmation') {
+    } else if (
+      targetScreen === 'preview' ||
+      targetScreen === 'setup' ||
+      targetScreen === 'export' ||
+      targetScreen === 'confirmation'
+    ) {
       setInspectorTab('info');
       setRightInspectorOpen(false);
     }
-    setActiveScreen(screen);
+    setActiveScreen(targetScreen);
   };
 
   const handleCreateNewReport = (presetVersionId?: string) => {
@@ -405,14 +422,42 @@ export function App() {
     announce(`Expanded all nested tags in domain ${domainId}.`);
   };
 
+  const handleInspectPinnedFlag = (reportId: string, tagId: string) => {
+    const target = reports.find((r) => r.id === reportId);
+    if (target) {
+      setActiveReportId(target.id);
+      setHasActiveSession(true);
+      setSetup({
+        reportTitle: target.name,
+        curriculumId: target.curriculumId,
+        academicPeriod: target.academicPeriod,
+        mapVersionId: target.mapVersionId,
+        taxonomyId: target.taxonomyId,
+        scopeMode: target.scopeMode,
+        selectedDomainIds: target.selectedDomainIds,
+      });
+      setConfig((prev) => ({
+        ...prev,
+        finalTitle: target.name,
+        preparedBy: target.owner,
+        reportNotes: target.notes,
+      }));
+      setExcludedTagIds(new Set(target.excludedTagIds));
+      setReviewedFlagIds(new Set(target.reviewedFlagIds));
+      setExportResult(null);
+    }
+    setSelectedTagId(tagId);
+    setInspectorTab('details');
+    setRightInspectorOpen(true);
+    setActiveScreen('validation');
+    announce(`Inspecting flagged tag ${tagId} in Review & Validation.`);
+  };
+
   const handleSelectTag = (tagId: string, openDetails = true) => {
     setSelectedTagId(tagId);
     if (openDetails) {
       setRightInspectorOpen(true);
       setInspectorTab('details');
-      if (activeScreen === 'explorer') {
-        setActiveScreen('details');
-      }
     }
   };
 
@@ -459,6 +504,14 @@ export function App() {
       } else {
         next.add(flagId);
         announce('Item marked as reviewed for this report.');
+      }
+      if (activeReportId) {
+        const nextArr = Array.from(next);
+        setReports((prevReports) =>
+          prevReports.map((r) =>
+            r.id === activeReportId ? { ...r, reviewedFlagIds: nextArr } : r
+          )
+        );
       }
       return next;
     });
@@ -607,16 +660,13 @@ export function App() {
       return (
         <button
           type="button"
-          className="btn btn-primary btn-pill"
+          className="btn btn-secondary btn-pill"
           onClick={() => {
             upsertCurrentReportRecord('Draft');
-            setInspectorTab('details');
-            setRightInspectorOpen(true);
-            setActiveScreen('explorer');
+            announce('Report draft saved.');
           }}
         >
-          <span>Continue</span>
-          <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
+          <span>Save draft</span>
         </button>
       );
     }
@@ -678,15 +728,15 @@ export function App() {
       return (
         <button
           type="button"
-          className="btn btn-primary btn-pill"
+          className="btn btn-secondary btn-pill"
           onClick={() => {
             setInspectorTab('info');
             setRightInspectorOpen(false);
             setActiveScreen('preview');
           }}
         >
+          <Eye size={13} strokeWidth={1.7} aria-hidden="true" />
           <span>Preview</span>
-          <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
         </button>
       );
     }
@@ -770,7 +820,7 @@ export function App() {
         hasActiveSession={hasActiveSession}
         hasExported={Boolean(exportResult)}
         unreviewedFlagCount={unreviewedFlagCount}
-        baselineFlagCount={7}
+        baselineFlagCount={baselineFlagCount}
         reports={reports}
         starredReportIds={starredReportIds}
         scopedTags={scopedTags}
@@ -803,10 +853,12 @@ export function App() {
             section={dashboardSection}
             reports={reports}
             starredReportIds={starredReportIds}
+            baselineFlagCount={baselineFlagCount}
             onSelectSection={(sec) => setDashboardSection(sec)}
             onToggleStar={handleToggleStarReport}
             onCreateNew={handleCreateNewReport}
             onOpenReport={handleOpenSavedReport}
+            onInspectPinnedFlag={handleInspectPinnedFlag}
             onDuplicateReport={handleDuplicateReport}
             onDeleteReport={handleDeleteReport}
             onRestoreReports={() => {

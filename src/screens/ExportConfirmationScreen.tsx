@@ -142,7 +142,7 @@ export function ExportConfirmationScreen({
                 {exportResult.includedTagCount} of {exportResult.includedTagCount} tags exported —{' '}
                 {exportResult.collapsedAtExportCount > 0
                   ? `including ${exportResult.collapsedAtExportCount} rows collapsed on screen`
-                  : 'including all rows collapsed on screen'}
+                  : 'all nested levels expanded'}
               </dd>
             </div>
             <div className="confirmation-kv">
