@@ -1,0 +1,68 @@
+:root {
+  /* Typography — Craft Web Apple-Native System Stack */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* Craft Web Surfaces */
+  --bg-sidebar: #f8f8fa;
+  --bg-surface: #ffffff;
+  --bg-studio: #f2f3f5;
+  --bg-input: #efeff2;
+  --bg-btn-secondary: #eaecef;
+  --bg-btn-secondary-hover: #e1e3e8;
+  --bg-pill-idle: #f5f5f7;
+  --bg-nav-active: #eaecef;
+  --bg-nav-hover: rgba(0, 0, 0, 0.045);
+  --bg-row-hover: #f8f9fb;
+  --bg-group: #f7f8fa;
+
+  /* Craft Subtle Hairlines */
+  --border-sidebar: rgba(0, 0, 0, 0.06);
+  --border-subtle: rgba(0, 0, 0, 0.055);
+  --border-row: rgba(0, 0, 0, 0.055);
+  --border-card: rgba(0, 0, 0, 0.06);
+  --border-guide: rgba(0, 0, 0, 0.09);
+
+  /* WCAG AA Compliant Craft Text Hierarchy (>= 4.5:1 on #FFFFFF, #F8F8FA, #F2F3F5) */
+  --text-primary: #1d1d1f;
+  --text-nav: #3a3a3c;
+  --text-secondary: #52555c;
+  --text-muted: #5e626a;
+  --text-faint: #636366;
+  --icon-muted: #71717a;
+
+  /* Craft Primary Blue Accent & Active Soft Blue Tint */
+  --accent-blue: #007aff;
+  --accent-blue-hover: #0066d6;
+  --accent-blue-text: #0062cc;
+  --accent-blue-tint: #e1f0ff;
+  --accent-blue-ring: rgba(0, 122, 255, 0.22);
+
+  /* Semantic Micro-Indicators */
+  --dot-success: #248a3d;
+  --dot-warning: #c96a00;
+  --dot-danger: #d70015;
+  --dot-neutral: #636366;
+  --text-danger: #c62828;
+
+  /* Craft Tactile Elevation */
+  --shadow-sheet: 0 2px 18px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.045);
+  --shadow-pinned: 0 8px 28px rgba(0, 0, 0, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.055);
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 1px rgba(0, 0, 0, 0.1);
+  --shadow-pill-float: 0 4px 16px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
+
+  /* Craft Radii */
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-btn: 9px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-sheet: 14px;
+  --radius-pill: 9999px;
+
+  /* Layout Metrics */
+  --sidebar-width: 238px;
+  --topbar-height: 48px;
+  --details-width: 312px;
+}
