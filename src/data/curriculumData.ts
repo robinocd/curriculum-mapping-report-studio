@@ -605,11 +605,10 @@ export const CURRICULUM_TAGS: CurriculumTag[] = [
     domainId: 'CP-000',
     taxonomy: 'core_competencies',
     taxonomyLabel: 'Core Competencies',
-    status: 'partially_mapped',
-    courseIds: ['CLK-306'],
-    reviewNote: 'Covered during Year 3 Pediatrics clerkship; Year 2 clinical skills linkage not yet documented.',
+    status: 'mapped',
+    courseIds: ['CLK-306', 'CLN-102'],
     availableInVersions: ['v2025.1', 'v2026.2', 'v2026.3-rc'],
-    lastAudited: 'Sep 05, 2026',
+    lastAudited: 'Sep 14, 2026',
   },
   {
     id: 'CP-104',
@@ -668,7 +667,7 @@ export const CURRICULUM_TAGS: CurriculumTag[] = [
     domainId: 'CP-000',
     taxonomy: 'core_competencies',
     taxonomyLabel: 'Core Competencies',
-    status: 'mapped',
+    status: 'partially_mapped',
     courseIds: ['CLK-303'],
     incompleteHierarchyReason:
       'Parent alignment flagged: radiology objective is listed under Surgery (CLK-303) without pre-clerkship diagnostic link.',
