@@ -1895,7 +1895,7 @@
 .craft-audit-parent-path {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: var(--text-muted);
+  color: #5e6470;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
