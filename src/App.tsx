@@ -81,7 +81,7 @@ const SCREEN_DOC_TITLES: Record<ScreenId, string> = {
   setup: 'Report Setup',
   explorer: 'Mapping Explorer',
   details: 'Mapping Details',
-  workspace: 'Full Mapping Review',
+  workspace: 'Report Workspace',
   validation: 'Review & Validation',
   configuration: 'Report Configuration',
   preview: 'Report Preview',
@@ -177,11 +177,9 @@ function parseInitialUrlState() {
     screen === 'explorer' || screen === 'workspace' || screen === 'validation';
 
   const inspectorTab: StudioInspectorTab =
-    screen === 'configuration'
-      ? 'config'
-      : screen === 'explorer' || screen === 'workspace' || screen === 'validation'
-        ? 'details'
-        : 'info';
+    screen === 'explorer' || screen === 'workspace' || screen === 'validation'
+      ? 'details'
+      : 'info';
 
   const expandedIds =
     rawCollapsed === 'all'
@@ -382,7 +380,7 @@ export function App() {
       setInspectorTab('details');
       setRightInspectorOpen(false);
     } else if (targetScreen === 'configuration') {
-      setInspectorTab('config');
+      setInspectorTab('info');
       setRightInspectorOpen(false);
     } else if (
       targetScreen === 'preview' ||
@@ -627,31 +625,6 @@ export function App() {
     }
   };
 
-  const handleToggleIncludeTag = (tagId: string, descendantIds: string[]) => {
-    setExcludedTagIds((prev) => {
-      const next = new Set(prev);
-      const currentlyExcluded = next.has(tagId);
-      if (currentlyExcluded) {
-        next.delete(tagId);
-        for (const d of descendantIds) next.delete(d);
-      } else {
-        next.add(tagId);
-        for (const d of descendantIds) next.add(d);
-      }
-      return next;
-    });
-  };
-
-  const handleToggleIncludeAll = (includeAll: boolean) => {
-    if (includeAll) {
-      setExcludedTagIds(new Set());
-      announce(`Included all ${scopedTags.length} scoped tags in report.`);
-    } else {
-      setExcludedTagIds(new Set(scopedTags.map((t) => t.id)));
-      announce('Excluded all scoped tags from report.');
-    }
-  };
-
   const handleToggleReviewed = (flagId: string) => {
     setReviewedFlagIds((prev) => {
       const next = new Set(prev);
@@ -870,7 +843,7 @@ export function App() {
           type="button"
           className="btn btn-primary btn-pill"
           onClick={() => {
-            setInspectorTab('config');
+            setInspectorTab('info');
             setRightInspectorOpen(false);
             setActiveScreen('configuration');
           }}
@@ -956,14 +929,10 @@ export function App() {
       flags={validationFlags}
       reviewedFlagIds={reviewedFlagIds}
       setup={setup}
-      config={config}
-      onChangeConfig={setConfig}
       onSelectTag={(id) => {
         setSelectedTagId(id);
         setInspectorTab('details');
       }}
-      onExpandAll={handleExpandAll}
-      onCollapseAll={handleCollapseAll}
     />
   );
 
@@ -979,7 +948,6 @@ export function App() {
         unreviewedFlagCount={unreviewedFlagCount}
         baselineFlagCount={baselineFlagCount}
         reports={reports}
-        starredReportIds={starredReportIds}
         scopedTags={scopedTags}
         validationFlags={validationFlags}
         selectedTagId={selectedTagId}
@@ -1045,6 +1013,8 @@ export function App() {
         {(activeScreen === 'explorer' || activeScreen === 'details') && (
           <MappingExplorerScreen
             scopedTags={scopedTags}
+            includedCount={includedTags.length}
+            collapsedButIncludedCount={collapsedButIncludedCount}
             mapVersionId={setup.mapVersionId}
             expandedIds={expandedIds}
             selectedTagId={selectedTagId}
@@ -1060,15 +1030,14 @@ export function App() {
           <ReportWorkspaceScreen
             mapVersionId={setup.mapVersionId}
             scopedTags={scopedTags}
+            includedCount={includedTags.length}
+            collapsedButIncludedCount={collapsedButIncludedCount}
             expandedIds={expandedIds}
-            excludedTagIds={excludedTagIds}
             selectedTagId={selectedTagId}
             onToggleExpand={handleToggleExpand}
             onExpandBranch={handleExpandBranch}
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
-            onToggleIncludeTag={handleToggleIncludeTag}
-            onToggleIncludeAll={handleToggleIncludeAll}
             onSelectTag={(id, open) => {
               setSelectedTagId(id);
               if (open) {

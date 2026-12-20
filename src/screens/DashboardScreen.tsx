@@ -7,16 +7,16 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  FileCheck2,
   FileEdit,
   FileText,
   FolderOpen,
-  GitBranch,
-  History,
   Inbox,
   LayoutGrid,
   List,
   MoreHorizontal,
   Plus,
+  ShieldAlert,
   Star,
   Trash2,
   X,
@@ -28,7 +28,7 @@ import type {
   SavedReport,
 } from '../types/curriculum';
 import { deriveValidationFlags, resolveScopedTags } from '../utils/hierarchy';
-import { StatusRingIcon, VersionStatusBadge } from '../components/StatusBadge';
+import { StatusRingIcon } from '../components/StatusBadge';
 import { CustomSelect } from '../components/CustomSelect';
 
 interface DashboardScreenProps {
@@ -50,24 +50,19 @@ const ALL_DOMAIN_IDS = CURRICULUM_TAGS.filter((t) => t.level === 0).map((t) => t
 
 const SECTION_HEADINGS: Record<DashboardSection, string> = {
   reports: 'All Reports',
-  versions: 'Map Versions',
-  shared: 'Shared With Committee',
-  templates: 'Templates',
   prog_ugme: 'MD UGME',
-  prog_clerkship: 'Clerkship',
   prog_preclerkship: 'Pre-Clerkship',
-  tag_v2026_2: '#v2026.2',
-  tag_lcme: '#LCME Accreditation',
+  prog_clerkship: 'Clerkship',
+  saved_accreditation: 'Accreditation Ready',
+  saved_unmapped: 'Unmapped Gaps',
   archive: 'Archive',
-  export_log: 'Export Log',
-  trash: 'Trash',
 };
 
 const OWNER_AVATARS: Record<string, { initials: string; bg: string; color: string }> = {
-  'Dr. Hannah Patel': { initials: 'HP', bg: '#e1f0ff', color: '#007aff' },
-  'Marcus Lin': { initials: 'ML', bg: '#e6f7ed', color: '#1b8a4b' },
-  'Elena Alvarez': { initials: 'EA', bg: '#fff3df', color: '#c46a00' },
-  'Dr. Sameer Khan': { initials: 'SK', bg: '#f1ecfe', color: '#6b46c1' },
+  'Dr. Hannah Patel': { initials: 'HP', bg: '#ebf2ff', color: '#1d4ed8' },
+  'Marcus Lin': { initials: 'ML', bg: '#e6f7ed', color: '#14532d' },
+  'Elena Alvarez': { initials: 'EA', bg: '#fff3df', color: '#8f4a00' },
+  'Dr. Sameer Khan': { initials: 'SK', bg: '#f1ecfe', color: '#5b21b6' },
 };
 
 function getOwnerAvatar(owner: string) {
@@ -87,7 +82,7 @@ function getProgrammePill(curriculumId: string): { label: string; dotColor: stri
     case 'md-preclerkship':
       return { label: 'Pre-Clerkship', dotColor: '#ff9500' };
     default:
-      return { label: 'MD UGME', dotColor: '#007aff' };
+      return { label: 'MD UGME', dotColor: '#1d4ed8' };
   }
 }
 
@@ -116,7 +111,7 @@ function CircularProgressRing({ percent, size = 24 }: { percent: number; size?: 
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="#007aff"
+        stroke="#1d4ed8"
         strokeWidth="2.2"
         strokeDasharray={c}
         strokeDashoffset={offset}
@@ -222,37 +217,24 @@ export function DashboardScreen({
   // Apply sidebar section filter
   const sectionReports = useMemo(() => {
     switch (section) {
-      case 'shared':
-        return reports.filter((r) => r.status === 'Ready' || r.status === 'In review');
-      case 'templates':
-        return reports.filter((r) => r.scopeMode === 'entire' || r.code === 'RPT-102' || r.code === 'RPT-104');
       case 'prog_ugme':
         return reports.filter((r) => r.curriculumId === 'md-ugme');
-      case 'prog_clerkship':
-        return reports.filter((r) => r.curriculumId === 'md-clerkship');
       case 'prog_preclerkship':
         return reports.filter((r) => r.curriculumId === 'md-preclerkship');
-      case 'tag_v2026_2':
-        return reports.filter((r) => r.mapVersionId === 'v2026.2');
-      case 'tag_lcme':
-        return reports.filter(
-          (r) =>
-            r.name.toLowerCase().includes('lcme') ||
-            r.name.toLowerCase().includes('acgme') ||
-            r.code === 'RPT-108'
-        );
+      case 'prog_clerkship':
+        return reports.filter((r) => r.curriculumId === 'md-clerkship');
+      case 'saved_accreditation':
+        return reports.filter((r) => r.status === 'Ready');
+      case 'saved_unmapped':
+        return reports.filter((r) => (reportMetrics.get(r.id)?.openFlags ?? 0) > 0);
       case 'archive':
         return reports.filter(
           (r) => r.mapVersionId === 'v2025.1' || r.academicPeriod.startsWith('2025')
         );
-      case 'export_log':
-        return reports.filter((r) => r.status === 'Ready');
-      case 'trash':
-        return [];
       default:
         return reports;
     }
-  }, [reports, section]);
+  }, [reports, section, reportMetrics]);
 
   const statusCounts = useMemo(
     () => ({
@@ -293,82 +275,6 @@ export function DashboardScreen({
   const showShowcaseSections =
     section === 'reports' && statusTab === 'all' && versionFilter === 'all' && reports.length > 0;
 
-  // Map Versions dedicated view
-  if (section === 'versions') {
-    return (
-      <div className="craft-dash-scroll">
-        <div className="craft-dash-container">
-          <div className="craft-dash-header">
-            <div className="craft-dash-title-wrap">
-              <span className="craft-title-badge" aria-hidden="true">
-                <GitBranch size={13} strokeWidth={2.2} />
-              </span>
-              <h1 id="main-heading" tabIndex={-1} className="craft-dash-title">
-                Map Versions
-              </h1>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-pill"
-              onClick={() => onCreateNew()}
-            >
-              <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
-              <span>New Report</span>
-            </button>
-          </div>
-
-          <div className="craft-active-grid" style={{ marginTop: 20 }}>
-            {MAP_VERSIONS.map((version, idx) => {
-              const tags = resolveScopedTags({
-                reportTitle: '',
-                curriculumId: 'md-ugme',
-                academicPeriod: '2026–2027 Academic Year',
-                mapVersionId: version.id,
-                taxonomyId: 'all',
-                scopeMode: 'entire',
-                selectedDomainIds: ALL_DOMAIN_IDS,
-              });
-              const flags = deriveValidationFlags(tags);
-              const frameClass =
-                idx === 0
-                  ? 'craft-framed-outer--blue'
-                  : idx === 1
-                    ? 'craft-framed-outer--slate'
-                    : 'craft-framed-outer--sky';
-
-              return (
-                <div
-                  key={version.id}
-                  className={`craft-framed-outer ${frameClass}`}
-                  onClick={() => onCreateNew(version.id)}
-                >
-                  <div className="craft-framed-inner" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <code style={{ fontFamily: 'var(--font-mono)', fontSize: 13, fontWeight: 600 }}>
-                        {version.code}
-                      </code>
-                      <VersionStatusBadge status={version.status} />
-                    </div>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
-                      {version.label.replace(/^Map [^—]+ — /, '')}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                      {version.authorNote}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTop: '1px solid var(--border-row)', fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      <span>{tags.length} tags · {flags.length} flagged</span>
-                      <span>{version.publishedDate}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="craft-dash-scroll">
       <div className="craft-dash-container">
@@ -378,10 +284,10 @@ export function DashboardScreen({
             <span className="craft-title-badge" aria-hidden="true">
               {section === 'archive' ? (
                 <Archive size={13} strokeWidth={2.2} />
-              ) : section === 'export_log' ? (
-                <History size={13} strokeWidth={2.2} />
-              ) : section === 'trash' ? (
-                <Trash2 size={13} strokeWidth={2.2} />
+              ) : section === 'saved_accreditation' ? (
+                <FileCheck2 size={13} strokeWidth={2.2} />
+              ) : section === 'saved_unmapped' ? (
+                <ShieldAlert size={13} strokeWidth={2.2} />
               ) : (
                 <FileText size={13} strokeWidth={2.2} />
               )}
@@ -427,8 +333,7 @@ export function DashboardScreen({
         </div>
 
         {/* Craft 314 Filter Pill Row */}
-        {section !== 'trash' && (
-          <div className="craft-filter-row">
+        <div className="craft-filter-row">
             <div className="craft-pill-group" role="tablist" aria-label="Filter reports by status">
               <button
                 type="button"
@@ -512,7 +417,6 @@ export function DashboardScreen({
               />
             </div>
           </div>
-        )}
 
         {/* Section 1: Pinned Reports (Exact Craft 314 Pinned Docs Card) */}
         {showShowcaseSections && pinnedReport && (
@@ -559,42 +463,46 @@ export function DashboardScreen({
                   </div>
 
                   <div className="craft-pinned-items">
-                    {baselineFlags.flags.slice(0, 4).map((flag) => (
-                      <div
-                        key={flag.id}
-                        role="button"
-                        tabIndex={0}
-                        className="craft-pinned-row craft-pinned-row--interactive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspectPinnedFlag(pinnedReport.id, flag.tagId);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onInspectPinnedFlag(pinnedReport.id, flag.tagId);
-                          }
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={false}
-                          readOnly
-                          aria-label={`Inspect flagged tag ${flag.tagCode} ${flag.tagTitle}`}
+                    {baselineFlags.flags
+                      .filter((f) => f.issueType === 'no_linked_course')
+                      .slice(0, 4)
+                      .map((flag) => (
+                        <div
+                          key={flag.id}
+                          role="button"
+                          tabIndex={0}
+                          className="craft-pinned-row craft-pinned-row--interactive"
                           onClick={(e) => {
                             e.stopPropagation();
                             onInspectPinnedFlag(pinnedReport.id, flag.tagId);
                           }}
-                        />
-                        <span className="craft-pinned-row-text">
-                          <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--text-muted)', marginRight: 6 }}>
-                            {flag.tagCode}
-                          </code>
-                          {flag.tagTitle}
-                        </span>
-                      </div>
-                    ))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              onInspectPinnedFlag(pinnedReport.id, flag.tagId);
+                            }
+                          }}
+                        >
+                          <span className="craft-pinned-unmapped-pill">
+                            <StatusRingIcon status="unmapped" size={11.5} />
+                            <span>Unmapped</span>
+                          </span>
+                          <span className="craft-pinned-row-text">
+                            <code
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: 11.5,
+                                color: 'var(--text-muted)',
+                                marginRight: 6,
+                              }}
+                            >
+                              {flag.tagCode}
+                            </code>
+                            {flag.tagTitle}
+                          </span>
+                        </div>
+                      ))}
                   </div>
                 </div>
               </div>
@@ -699,15 +607,7 @@ export function DashboardScreen({
 
           {allExpanded && (
             <>
-              {section === 'trash' ? (
-                <div className="empty-state">
-                  <div className="empty-state-icon" aria-hidden="true">
-                    <Trash2 size={18} />
-                  </div>
-                  <h2>Trash is empty</h2>
-                  <p>Deleted curriculum mapping reports will appear here for 30 days.</p>
-                </div>
-              ) : reports.length === 0 ? (
+              {reports.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-state-icon" aria-hidden="true">
                     <FolderOpen size={18} />

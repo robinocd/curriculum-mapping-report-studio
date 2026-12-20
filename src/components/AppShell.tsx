@@ -15,9 +15,7 @@ import {
   Folder,
   FolderKanban,
   GitBranch,
-  Hash,
   HelpCircle,
-  History,
   LayoutGrid,
   LayoutList,
   Layers,
@@ -27,10 +25,7 @@ import {
   Search,
   ShieldAlert,
   SlidersHorizontal,
-  Star,
   TableProperties,
-  Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { CURRICULUM_TAGS, DEMO_INSTITUTION, MAP_VERSIONS } from '../data/curriculumData';
@@ -48,9 +43,9 @@ export interface WorkflowStepDef {
 }
 
 export const WORKFLOW_STEPS: WorkflowStepDef[] = [
-  { id: 'setup', label: 'Setup' },
+  { id: 'setup', label: 'Report Setup' },
   { id: 'explorer', label: 'Mapping Explorer' },
-  { id: 'workspace', label: 'Full Mapping Review' },
+  { id: 'workspace', label: 'Report Workspace' },
   { id: 'validation', label: 'Review & Validation' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'preview', label: 'Report Preview' },
@@ -70,7 +65,6 @@ interface AppShellProps {
   unreviewedFlagCount: number;
   baselineFlagCount: number;
   reports: SavedReport[];
-  starredReportIds: Set<string>;
   scopedTags: ResolvedTag[];
   validationFlags: ValidationFlag[];
   selectedTagId: string | null;
@@ -100,7 +94,6 @@ export function AppShell({
   unreviewedFlagCount,
   baselineFlagCount,
   reports,
-  starredReportIds,
   scopedTags,
   validationFlags,
   selectedTagId,
@@ -182,11 +175,6 @@ export function AppShell({
     activeScreen === 'validation';
   const isHierarchyTreeScreen =
     activeScreen === 'explorer' || activeScreen === 'details' || activeScreen === 'workspace';
-
-  const starredReports = useMemo(
-    () => reports.filter((r) => starredReportIds.has(r.id)),
-    [reports, starredReportIds]
-  );
 
   const tocItems = useMemo(
     () => scopedTags.filter((t) => t.level === 0 || t.level === 1),
@@ -420,6 +408,26 @@ export function AppShell({
 
           <div className="craft-studio-top-right">
             <span
+              className="craft-studio-version-chip"
+              title={`Active curriculum map baseline: ${activeVersion?.code ?? mapVersionId} (${activeVersion?.status ?? 'Current'})`}
+            >
+              <span
+                className={`status-dot ${
+                  activeVersion?.status === 'Current'
+                    ? 'status-dot--success'
+                    : activeVersion?.status === 'Working Draft'
+                      ? 'status-dot--warning'
+                      : 'status-dot--neutral'
+                }`}
+                aria-hidden="true"
+              />
+              <code>{activeVersion?.code ?? mapVersionId}</code>
+              <span className="craft-version-sep" aria-hidden="true">
+                ·
+              </span>
+              <span>{activeVersion?.status ?? 'Current'}</span>
+            </span>
+            <span
               className="owner-avatar"
               title="Dr. Hannah Patel · Curriculum Coordinator"
               style={{ background: '#e07a5f', color: '#ffffff', width: 24, height: 24, fontSize: 10 }}
@@ -571,18 +579,6 @@ export function AppShell({
                         <LayoutList size={14} aria-hidden="true" />
                         <span>All Reports</span>
                       </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="row-menu-item"
-                        onClick={() => {
-                          setSwitcherOpen(false);
-                          onSelectDashboardSection('versions');
-                        }}
-                      >
-                        <GitBranch size={14} aria-hidden="true" />
-                        <span>Map Versions</span>
-                      </button>
                     </div>
                   )}
                 </div>
@@ -625,66 +621,7 @@ export function AppShell({
                         )}
                       </button>
                     </li>
-                    <li>
-                      <button
-                        type="button"
-                        className={`craft-nav-item ${dashboardSection === 'versions' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'versions' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('versions')}
-                      >
-                        <GitBranch size={15} strokeWidth={1.65} aria-hidden="true" />
-                        <span className="craft-nav-item-label">Map Versions</span>
-                      </button>
-                    </li>
                   </ul>
-
-                  <div className="craft-nav-gap" />
-
-                  <ul className="craft-nav-list">
-                    <li>
-                      <button
-                        type="button"
-                        className={`craft-nav-item ${dashboardSection === 'shared' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'shared' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('shared')}
-                      >
-                        <Users size={15} strokeWidth={1.65} aria-hidden="true" />
-                        <span className="craft-nav-item-label">Shared With Committee</span>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        className={`craft-nav-item ${dashboardSection === 'templates' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'templates' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('templates')}
-                      >
-                        <LayoutList size={15} strokeWidth={1.65} aria-hidden="true" />
-                        <span className="craft-nav-item-label">Templates</span>
-                      </button>
-                    </li>
-                  </ul>
-
-                  <div className="craft-sidebar-heading">Starred</div>
-                  {starredReports.length === 0 ? (
-                    <div className="craft-sidebar-helper">Star reports to keep them close</div>
-                  ) : (
-                    <ul className="craft-nav-list">
-                      {starredReports.map((r) => (
-                        <li key={r.id}>
-                          <button
-                            type="button"
-                            className="craft-nav-item"
-                            onClick={() => onOpenReport(r.id)}
-                            title={r.name}
-                          >
-                            <Star size={13.5} strokeWidth={1.7} color="#ff9500" fill="#ff9500" aria-hidden="true" />
-                            <span className="craft-nav-item-label">{r.name}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
 
                   <div className="craft-sidebar-heading">Programmes</div>
                   <ul className="craft-nav-list">
@@ -695,19 +632,8 @@ export function AppShell({
                         aria-current={dashboardSection === 'prog_ugme' ? 'page' : undefined}
                         onClick={() => onSelectDashboardSection('prog_ugme')}
                       >
-                        <Folder size={14.5} strokeWidth={1.7} color="#007aff" aria-hidden="true" />
+                        <Folder size={14.5} strokeWidth={1.7} color="#1d4ed8" aria-hidden="true" />
                         <span className="craft-nav-item-label">MD UGME</span>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        className={`craft-nav-item ${dashboardSection === 'prog_clerkship' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'prog_clerkship' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('prog_clerkship')}
-                      >
-                        <Folder size={14.5} strokeWidth={1.7} color="#34c759" aria-hidden="true" />
-                        <span className="craft-nav-item-label">Clerkship</span>
                       </button>
                     </li>
                     <li>
@@ -717,68 +643,60 @@ export function AppShell({
                         aria-current={dashboardSection === 'prog_preclerkship' ? 'page' : undefined}
                         onClick={() => onSelectDashboardSection('prog_preclerkship')}
                       >
-                        <Folder size={14.5} strokeWidth={1.7} color="#ff9500" aria-hidden="true" />
+                        <Folder size={14.5} strokeWidth={1.7} color="#c96a00" aria-hidden="true" />
                         <span className="craft-nav-item-label">Pre-Clerkship</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        className={`craft-nav-item ${dashboardSection === 'prog_clerkship' ? 'is-active' : ''}`}
+                        aria-current={dashboardSection === 'prog_clerkship' ? 'page' : undefined}
+                        onClick={() => onSelectDashboardSection('prog_clerkship')}
+                      >
+                        <Folder size={14.5} strokeWidth={1.7} color="#15803d" aria-hidden="true" />
+                        <span className="craft-nav-item-label">Clerkship</span>
                       </button>
                     </li>
                   </ul>
 
-                  <div className="craft-sidebar-heading">Map Tags</div>
+                  <div className="craft-sidebar-heading">Saved Views</div>
                   <ul className="craft-nav-list">
                     <li>
                       <button
                         type="button"
-                        className={`craft-nav-item ${dashboardSection === 'tag_v2026_2' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'tag_v2026_2' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('tag_v2026_2')}
+                        className={`craft-nav-item ${dashboardSection === 'saved_accreditation' ? 'is-active' : ''}`}
+                        aria-current={dashboardSection === 'saved_accreditation' ? 'page' : undefined}
+                        onClick={() => onSelectDashboardSection('saved_accreditation')}
                       >
-                        <Hash size={14} strokeWidth={1.7} color="#8e8e93" aria-hidden="true" />
-                        <span className="craft-nav-item-label">v2026.2</span>
+                        <FileCheck2 size={14.5} strokeWidth={1.7} color="#15803d" aria-hidden="true" />
+                        <span className="craft-nav-item-label">Accreditation Ready</span>
                       </button>
                     </li>
                     <li>
                       <button
                         type="button"
-                        className={`craft-nav-item ${dashboardSection === 'tag_lcme' ? 'is-active' : ''}`}
-                        aria-current={dashboardSection === 'tag_lcme' ? 'page' : undefined}
-                        onClick={() => onSelectDashboardSection('tag_lcme')}
+                        className={`craft-nav-item ${dashboardSection === 'saved_unmapped' ? 'is-active' : ''}`}
+                        aria-current={dashboardSection === 'saved_unmapped' ? 'page' : undefined}
+                        onClick={() => onSelectDashboardSection('saved_unmapped')}
                       >
-                        <Hash size={14} strokeWidth={1.7} color="#8e8e93" aria-hidden="true" />
-                        <span className="craft-nav-item-label">LCME Accreditation</span>
+                        <ShieldAlert size={14.5} strokeWidth={1.7} color="#b42318" aria-hidden="true" />
+                        <span className="craft-nav-item-label">Unmapped Gaps</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        className={`craft-nav-item ${dashboardSection === 'archive' ? 'is-active' : ''}`}
+                        aria-current={dashboardSection === 'archive' ? 'page' : undefined}
+                        onClick={() => onSelectDashboardSection('archive')}
+                      >
+                        <Archive size={14.5} strokeWidth={1.7} color="#5e6470" aria-hidden="true" />
+                        <span className="craft-nav-item-label">Archive</span>
                       </button>
                     </li>
                   </ul>
                 </nav>
-              </div>
-
-              <div className="craft-sidebar-footer" aria-label="Workspace utilities">
-                <button
-                  type="button"
-                  className={`craft-footer-icon-btn ${dashboardSection === 'archive' ? 'is-active' : ''}`}
-                  aria-label="Archive"
-                  title="Archive"
-                  onClick={() => onSelectDashboardSection('archive')}
-                >
-                  <Archive size={15} strokeWidth={1.65} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={`craft-footer-icon-btn ${dashboardSection === 'export_log' ? 'is-active' : ''}`}
-                  aria-label="Export Log"
-                  title="Export Log"
-                  onClick={() => onSelectDashboardSection('export_log')}
-                >
-                  <History size={15} strokeWidth={1.65} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={`craft-footer-icon-btn ${dashboardSection === 'trash' ? 'is-active' : ''}`}
-                  aria-label="Trash"
-                  title="Trash"
-                  onClick={() => onSelectDashboardSection('trash')}
-                >
-                  <Trash2 size={15} strokeWidth={1.65} aria-hidden="true" />
-                </button>
               </div>
             </>
           ) : (

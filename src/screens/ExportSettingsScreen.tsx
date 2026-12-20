@@ -298,10 +298,10 @@ export function ExportSettingsScreen({
           <div className="linear-receipt-row">
             <span style={{ color: 'var(--text-muted)' }}>Scope & completeness</span>
             <span style={{ color: 'var(--text-primary)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-              {includedTags.length} of {includedTags.length} tags included · {curriculumName} ({version?.code})
+              {includedTags.length} of {includedTags.length} tags included · {curriculumName} ({version?.code}) —{' '}
               {collapsedAtExportCount > 0
-                ? ` — including ${collapsedAtExportCount} rows collapsed on screen`
-                : ' — all nested levels expanded'}
+                ? `${collapsedAtExportCount} collapsed rows preserved`
+                : 'collapsed rows preserved'}
             </span>
           </div>
           <div className="linear-receipt-row">

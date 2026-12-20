@@ -12,17 +12,12 @@ export type ScreenId =
 
 export type DashboardSection =
   | 'reports'
-  | 'versions'
-  | 'shared'
-  | 'templates'
   | 'prog_ugme'
-  | 'prog_clerkship'
   | 'prog_preclerkship'
-  | 'tag_v2026_2'
-  | 'tag_lcme'
-  | 'archive'
-  | 'export_log'
-  | 'trash';
+  | 'prog_clerkship'
+  | 'saved_accreditation'
+  | 'saved_unmapped'
+  | 'archive';
 
 export type MappingStatus =
   | 'mapped'

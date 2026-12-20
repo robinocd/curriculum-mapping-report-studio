@@ -1,24 +1,28 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import {
-  ArrowRight,
   Calendar,
-  ChevronsDownUp,
-  ChevronsUpDown,
+  CheckCircle2,
   GitBranch,
-  Layers,
   ShieldAlert,
   Tag,
 } from 'lucide-react';
 import { COURSES, MAP_VERSIONS } from '../data/curriculumData';
 import type {
-  ReportConfigState,
+  MappingStatus,
   ReportSetupState,
   ResolvedTag,
   ValidationFlag,
 } from '../types/curriculum';
-import { MappingStatusBadge } from './StatusBadge';
+import { MappingStatusBadge, StatusRingIcon } from './StatusBadge';
 
-export type StudioInspectorTab = 'details' | 'hierarchy' | 'config' | 'info';
+export type StudioInspectorTab = 'details' | 'info';
+
+const READONLY_STATUS_LABEL: Record<MappingStatus, string> = {
+  mapped: 'Mapped',
+  partially_mapped: 'Partially mapped',
+  needs_review: 'Needs review',
+  unmapped: 'Unmapped',
+};
 
 interface CraftStudioInspectorProps {
   activeTab: StudioInspectorTab;
@@ -30,11 +34,7 @@ interface CraftStudioInspectorProps {
   flags: ValidationFlag[];
   reviewedFlagIds: Set<string>;
   setup: ReportSetupState;
-  config: ReportConfigState;
-  onChangeConfig: (next: ReportConfigState) => void;
   onSelectTag: (tagId: string) => void;
-  onExpandAll: () => void;
-  onCollapseAll: () => void;
 }
 
 export function CraftStudioInspector({
@@ -47,25 +47,22 @@ export function CraftStudioInspector({
   flags,
   reviewedFlagIds,
   setup,
-  config,
-  onChangeConfig,
   onSelectTag,
-  onExpandAll,
-  onCollapseAll,
 }: CraftStudioInspectorProps) {
   const version = MAP_VERSIONS.find((v) => v.id === setup.mapVersionId);
 
   const byId = useMemo(() => new Map(scopedTags.map((t) => [t.id, t])), [scopedTags]);
-  const parentTag = selectedTag?.parentId ? byId.get(selectedTag.parentId) ?? null : null;
-  const childTags = useMemo(
-    () =>
-      selectedTag
-        ? selectedTag.childIds
-            .map((cid) => byId.get(cid))
-            .filter((t): t is ResolvedTag => Boolean(t))
-        : [],
-    [selectedTag, byId]
-  );
+
+  const ancestorChain = useMemo(() => {
+    if (!selectedTag) return [];
+    const chain: ResolvedTag[] = [];
+    let cursor = selectedTag.parentId ? byId.get(selectedTag.parentId) ?? null : null;
+    while (cursor) {
+      chain.unshift(cursor);
+      cursor = cursor.parentId ? byId.get(cursor.parentId) ?? null : null;
+    }
+    return chain;
+  }, [selectedTag, byId]);
 
   const stats = useMemo(() => {
     const mapped = scopedTags.filter((t) => t.resolvedStatus === 'mapped').length;
@@ -75,9 +72,16 @@ export function CraftStudioInspector({
       .filter((t) => t.level === 0)
       .map((dom) => {
         const dTags = scopedTags.filter((t) => t.domainId === dom.id);
-        const leafCount = dTags.filter((t) => t.level === 2).length;
-        const pct = dTags.length > 0 ? Math.round((leafCount / dTags.length) * 100) : 0;
-        return { id: dom.id, code: dom.code, title: dom.title, count: leafCount, total: dTags.length, pct };
+        const mappedCount = dTags.filter((t) => t.resolvedStatus === 'mapped').length;
+        const pct = dTags.length > 0 ? Math.round((mappedCount / dTags.length) * 100) : 0;
+        return {
+          id: dom.id,
+          code: dom.code,
+          title: dom.title,
+          mapped: mappedCount,
+          total: dTags.length,
+          pct,
+        };
       });
     return {
       total: scopedTags.length,
@@ -90,13 +94,6 @@ export function CraftStudioInspector({
     };
   }, [scopedTags, includedTags, flags, reviewedFlagIds]);
 
-  const statusSteps = [
-    { id: 'mapped', label: 'Mapped' },
-    { id: 'partially_mapped', label: 'Partial' },
-    { id: 'needs_review', label: 'Review' },
-    { id: 'unmapped', label: 'Unmapped' },
-  ] as const;
-
   const levelLabel = selectedTag
     ? selectedTag.level === 0
       ? 'Domain (L0)'
@@ -107,14 +104,12 @@ export function CraftStudioInspector({
 
   return (
     <aside className="craft-studio-inspector" aria-label="Studio Inspector">
-      {/* Craft 4-Tab Top Header (Details | Hierarchy | Config | Info) */}
+      {/* Simplified 2-Tab Craft Inspector Header (Details | Report Info) */}
       <div className="craft-inspector-tabs" role="tablist" aria-label="Inspector sections">
         {(
           [
             ['details', 'Details'],
-            ['hierarchy', 'Hierarchy'],
-            ['config', 'Config'],
-            ['info', 'Info'],
+            ['info', 'Report Info'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -131,7 +126,7 @@ export function CraftStudioInspector({
       </div>
 
       <div className="craft-inspector-scroll">
-        {/* TAB 1: DETAILS */}
+        {/* TAB 1: DETAILS (Read-Only Tag Inspector) */}
         {activeTab === 'details' && (
           <>
             {selectedTag ? (
@@ -139,36 +134,97 @@ export function CraftStudioInspector({
                 <div className="craft-insp-section">
                   <div className="craft-insp-heading">SELECTED TAG</div>
                   <div className="craft-insp-card">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        marginBottom: 6,
+                      }}
+                    >
                       <span className="code-tag">{selectedTag.code}</span>
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{levelLabel}</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 500 }}>
+                        {levelLabel}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.35 }}>
+                    <div
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.35,
+                      }}
+                    >
                       {selectedTag.title}
                     </div>
-                    <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+
+                    {/* Full Parent Path Breadcrumb immediately beneath selected tag header */}
+                    <nav
+                      className="craft-insp-breadcrumb"
+                      aria-label="Tag hierarchy parent path"
+                    >
+                      {ancestorChain.length === 0 ? (
+                        <span className="craft-insp-crumb-current">
+                          {selectedTag.code} · Top-level Domain
+                        </span>
+                      ) : (
+                        <>
+                          {ancestorChain.map((anc) => (
+                            <Fragment key={anc.id}>
+                              <button
+                                type="button"
+                                className="craft-insp-crumb-btn"
+                                title={`Inspect ${anc.code} ${anc.title}`}
+                                onClick={() => onSelectTag(anc.id)}
+                              >
+                                {anc.code}
+                              </button>
+                              <span className="craft-insp-crumb-sep" aria-hidden="true">
+                                &gt;
+                              </span>
+                            </Fragment>
+                          ))}
+                          <span className="craft-insp-crumb-current" aria-current="location">
+                            {selectedTag.code}
+                          </span>
+                        </>
+                      )}
+                    </nav>
+
+                    <p
+                      style={{
+                        margin: '8px 0 0',
+                        fontSize: 12,
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.45,
+                      }}
+                    >
                       {selectedTag.description}
                     </p>
                   </div>
                 </div>
 
+                {/* Strictly Read-Only Mapping Status Pill + Contextual Note */}
                 <div className="craft-insp-section">
                   <div className="craft-insp-heading">MAPPING STATUS</div>
-                  <div className="craft-insp-seg-pills">
-                    {statusSteps.map((st) => (
-                      <span
-                        key={st.id}
-                        className={`craft-insp-seg-pill ${
-                          selectedTag.resolvedStatus === st.id ? 'is-active' : ''
-                        }`}
-                      >
-                        {st.label}
-                      </span>
-                    ))}
+                  <div className="craft-readonly-status-row">
+                    <span
+                      className={`craft-readonly-pill craft-readonly-pill--${selectedTag.resolvedStatus}`}
+                    >
+                      <StatusRingIcon status={selectedTag.resolvedStatus} size={13.5} />
+                      <span>{READONLY_STATUS_LABEL[selectedTag.resolvedStatus]}</span>
+                    </span>
+                    <span className="craft-readonly-tag">Read-only</span>
                   </div>
                   {selectedTag.resolvedReviewNote && (
                     <div className="craft-insp-note">
-                      <ShieldAlert size={13} color="#ff9500" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                      <ShieldAlert
+                        size={13}
+                        color="#b45309"
+                        style={{ flexShrink: 0, marginTop: 1 }}
+                        aria-hidden="true"
+                      />
                       <span>{selectedTag.resolvedReviewNote}</span>
                     </div>
                   )}
@@ -184,21 +240,27 @@ export function CraftStudioInspector({
                       </dd>
                       <dt>Domain</dt>
                       <dd>
-                        <Tag size={12} color="#8e8e93" aria-hidden="true" />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <Tag size={12} color="#5e6470" aria-hidden="true" />
+                        <span
+                          style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {selectedTag.domainTitle}
                         </span>
                       </dd>
                       <dt>Map</dt>
                       <dd>
-                        <GitBranch size={12} color="#8e8e93" aria-hidden="true" />
+                        <GitBranch size={12} color="#5e6470" aria-hidden="true" />
                         <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                           {version?.code ?? setup.mapVersionId}
                         </code>
                       </dd>
                       <dt>Audited</dt>
                       <dd>
-                        <Calendar size={12} color="#8e8e93" aria-hidden="true" />
+                        <Calendar size={12} color="#5e6470" aria-hidden="true" />
                         <span>{selectedTag.lastAudited}</span>
                       </dd>
                     </dl>
@@ -211,7 +273,10 @@ export function CraftStudioInspector({
                     <span>{selectedTag.resolvedCourseIds.length}</span>
                   </div>
                   {selectedTag.resolvedCourseIds.length === 0 ? (
-                    <div className="craft-insp-card" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <div
+                      className="craft-insp-card"
+                      style={{ fontSize: 12, color: 'var(--text-muted)' }}
+                    >
                       No linked courses in {version?.code ?? setup.mapVersionId}.
                     </div>
                   ) : (
@@ -222,15 +287,35 @@ export function CraftStudioInspector({
                         return (
                           <div key={cid} className="craft-insp-card" style={{ padding: '9px 11px' }}>
                             <div className="inspector-course-top">
-                              <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                              <code
+                                style={{
+                                  fontFamily: 'var(--font-mono)',
+                                  fontSize: 11.5,
+                                  fontWeight: 600,
+                                  color: 'var(--text-primary)',
+                                }}
+                              >
                                 {course.code}
                               </code>
                               <span className="inspector-course-credits">{course.credits}</span>
                             </div>
-                            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)', marginTop: 2 }}>
+                            <div
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 500,
+                                color: 'var(--text-primary)',
+                                marginTop: 2,
+                              }}
+                            >
                               {course.title}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: 'var(--text-muted)',
+                                marginTop: 1,
+                              }}
+                            >
                               {course.phase} · {course.deliveryType}
                             </div>
                           </div>
@@ -243,176 +328,19 @@ export function CraftStudioInspector({
             ) : (
               <div className="craft-insp-section">
                 <div className="craft-insp-heading">SELECTED TAG</div>
-                <div className="craft-insp-card" style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  Select any curriculum tag or click <strong>Inspect</strong> on a validation flag to view its metadata, hierarchy path, and linked courses.
+                <div
+                  className="craft-insp-card"
+                  style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}
+                >
+                  Select any curriculum tag or click <strong>Inspect</strong> on a validation flag to
+                  view its metadata, parent path, and linked courses.
                 </div>
               </div>
             )}
           </>
         )}
 
-        {/* TAB 2: HIERARCHY */}
-        {activeTab === 'hierarchy' && (
-          <>
-            <div className="craft-insp-section">
-              <div className="craft-insp-heading">TREE CONTROLS</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                <button
-                  type="button"
-                  className="craft-insp-action-pill is-blue"
-                  onClick={onExpandAll}
-                >
-                  <ChevronsUpDown size={13} aria-hidden="true" />
-                  <span>Expand all</span>
-                </button>
-                <button
-                  type="button"
-                  className="craft-insp-action-pill"
-                  onClick={onCollapseAll}
-                >
-                  <ChevronsDownUp size={13} aria-hidden="true" />
-                  <span>Collapse all</span>
-                </button>
-              </div>
-            </div>
-
-            {selectedTag && (
-              <div className="craft-insp-section">
-                <div className="craft-insp-heading">PARENT & CHILDREN</div>
-                <div className="craft-insp-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    Path: {selectedTag.parentPath}
-                  </div>
-                  {parentTag ? (
-                    <button
-                      type="button"
-                      className="craft-insp-link-row"
-                      onClick={() => onSelectTag(parentTag.id)}
-                    >
-                      <span className="code-tag">{parentTag.code}</span>
-                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {parentTag.title}
-                      </span>
-                      <ArrowRight size={12} color="#8e8e93" aria-hidden="true" />
-                    </button>
-                  ) : (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Top-level Domain</div>
-                  )}
-
-                  {childTags.length > 0 && (
-                    <div style={{ marginTop: 4, paddingTop: 6, borderTop: '1px solid var(--border-row)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        Direct children ({childTags.length})
-                      </div>
-                      {childTags.map((child) => (
-                        <button
-                          key={child.id}
-                          type="button"
-                          className="craft-insp-link-row"
-                          onClick={() => onSelectTag(child.id)}
-                        >
-                          <span className="code-tag">{child.code}</span>
-                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {child.title}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="craft-insp-section">
-              <div className="craft-insp-heading">CURRICULUM DOMAINS</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {stats.domains.map((dom) => (
-                  <button
-                    key={dom.id}
-                    type="button"
-                    className="craft-insp-card craft-insp-card--btn"
-                    onClick={() => onSelectTag(dom.id)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {dom.title}
-                      </span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-muted)' }}>
-                        {dom.total}
-                      </span>
-                    </div>
-                    <div className="craft-insp-bar-track" style={{ marginTop: 6 }}>
-                      <div className="craft-insp-bar-fill" style={{ width: `${dom.pct}%` }} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* TAB 3: CONFIG */}
-        {activeTab === 'config' && (
-          <>
-            <div className="craft-insp-section">
-              <div className="craft-insp-heading">REPORT SECTIONS</div>
-              <div className="craft-insp-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {(
-                  [
-                    ['includeSummary', 'Executive Summary'],
-                    ['includeHierarchy', 'Nested Hierarchy'],
-                    ['includeLinkedCourses', 'Linked Courses'],
-                    ['includeMappingStatus', 'Mapping Status'],
-                    ['includeValidationSection', 'Validation Appendix'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div
-                    key={key}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12.5 }}
-                  >
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{label}</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={config[key]}
-                      aria-label={`Toggle ${label}`}
-                      className="linear-switch"
-                      onClick={() => onChangeConfig({ ...config, [key]: !config[key] })}
-                    >
-                      <span className="linear-switch-thumb" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="craft-insp-section">
-              <div className="craft-insp-heading">GROUPING</div>
-              <div className="craft-insp-seg-pills" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-                {(
-                  [
-                    ['domain', 'Domain'],
-                    ['status', 'Status'],
-                    ['taxonomy', 'Taxonomy'],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    className={`craft-insp-seg-pill craft-insp-seg-pill--btn ${
-                      config.groupBy === val ? 'is-active' : ''
-                    }`}
-                    onClick={() => onChangeConfig({ ...config, groupBy: val })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* TAB 4: INFO */}
+        {/* TAB 2: REPORT INFO (Coverage, Completeness, Domain Progress, Baseline Metadata) */}
         {activeTab === 'info' && (
           <>
             <div className="craft-insp-section">
@@ -420,21 +348,33 @@ export function CraftStudioInspector({
               <div className="progress-stat-grid">
                 <div className="progress-stat-col">
                   <span className="progress-stat-label">
-                    <span className="progress-sq" style={{ background: '#8e8e93' }} aria-hidden="true" />
+                    <span
+                      className="progress-sq"
+                      style={{ background: '#5e6470' }}
+                      aria-hidden="true"
+                    />
                     <span>Scope</span>
                   </span>
                   <span className="progress-stat-num">{stats.total}</span>
                 </div>
                 <div className="progress-stat-col">
                   <span className="progress-stat-label">
-                    <span className="progress-sq" style={{ background: '#34c759' }} aria-hidden="true" />
+                    <span
+                      className="progress-sq"
+                      style={{ background: '#248a3d' }}
+                      aria-hidden="true"
+                    />
                     <span>Mapped</span>
                   </span>
                   <span className="progress-stat-num">{stats.mapped}</span>
                 </div>
                 <div className="progress-stat-col">
                   <span className="progress-stat-label">
-                    <span className="progress-sq" style={{ background: '#ff9500' }} aria-hidden="true" />
+                    <span
+                      className="progress-sq"
+                      style={{ background: '#c96a00' }}
+                      aria-hidden="true"
+                    />
                     <span>Flagged</span>
                   </span>
                   <span className="progress-stat-num">{stats.flagged}</span>
@@ -443,31 +383,99 @@ export function CraftStudioInspector({
               <div className="progress-hairline-bar" aria-hidden="true">
                 <span
                   className="progress-hairline-seg"
-                  style={{ width: `${(stats.mapped / Math.max(1, stats.total)) * 100}%`, background: '#34c759' }}
+                  style={{
+                    width: `${(stats.mapped / Math.max(1, stats.total)) * 100}%`,
+                    background: '#248a3d',
+                  }}
                 />
                 <span
                   className="progress-hairline-seg"
-                  style={{ width: `${(stats.partial / Math.max(1, stats.total)) * 100}%`, background: '#ff9500' }}
+                  style={{
+                    width: `${(stats.partial / Math.max(1, stats.total)) * 100}%`,
+                    background: '#d97706',
+                  }}
                 />
                 <span
                   className="progress-hairline-seg"
-                  style={{ width: `${(stats.flagged / Math.max(1, stats.total)) * 100}%`, background: '#ff3b30' }}
+                  style={{
+                    width: `${(stats.flagged / Math.max(1, stats.total)) * 100}%`,
+                    background: '#dc2626',
+                  }}
                 />
               </div>
             </div>
 
             <div className="craft-insp-section">
               <div className="craft-insp-heading">COMPLETENESS</div>
-              <div className="craft-insp-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: '#0066cc' }}>
-                  <Layers size={13.5} aria-hidden="true" />
-                  <span>{stats.included} of {stats.total} tags included</span>
+              <div className="craft-completeness-card">
+                <div className="craft-completeness-card-title">
+                  <CheckCircle2 size={14} color="#15693b" aria-hidden="true" />
+                  <span>Completeness Guaranteed</span>
                 </div>
-                <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                  {collapsedButIncludedCount > 0
-                    ? `${collapsedButIncludedCount} collapsed rows remain preserved in preview and export.`
-                    : 'All nested curriculum levels are expanded and included in export.'}
+                <p className="craft-completeness-card-body">
+                  {stats.included === stats.total
+                    ? `All ${stats.total} tags included in Preview & Export — even when collapsed on screen.`
+                    : `${stats.included} of ${stats.total} selected tags included in Preview & Export — even when collapsed on screen.`}
                 </p>
+                {collapsedButIncludedCount > 0 && (
+                  <p
+                    className="craft-completeness-card-body"
+                    style={{ marginTop: 4, fontSize: 11.5, fontWeight: 500 }}
+                  >
+                    {collapsedButIncludedCount}{' '}
+                    {collapsedButIncludedCount === 1 ? 'collapsed row' : 'collapsed rows'} currently
+                    preserved.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="craft-insp-section">
+              <div className="craft-insp-heading">DOMAIN PROGRESS</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {stats.domains.map((dom) => (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    className="craft-insp-card craft-insp-card--btn"
+                    onClick={() => onSelectTag(dom.id)}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {dom.title}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11,
+                          color: 'var(--text-muted)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {dom.mapped}/{dom.total}
+                      </span>
+                    </div>
+                    <div className="craft-insp-bar-track" style={{ marginTop: 6 }}>
+                      <div className="craft-insp-bar-fill" style={{ width: `${dom.pct}%` }} />
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -480,6 +488,9 @@ export function CraftStudioInspector({
                     <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                       {version?.code ?? setup.mapVersionId}
                     </code>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      · {version?.status ?? 'Current'}
+                    </span>
                   </dd>
                   <dt>Period</dt>
                   <dd>{setup.academicPeriod.replace(' Academic Year', '')}</dd>

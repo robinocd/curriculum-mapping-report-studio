@@ -25,18 +25,18 @@
 
   /* WCAG AA Compliant Craft Text Hierarchy (>= 4.5:1 on #FFFFFF, #F8F8FA, #F2F3F5) */
   --text-primary: #1d1d1f;
-  --text-nav: #3a3a3c;
-  --text-secondary: #52555c;
-  --text-muted: #5e626a;
-  --text-faint: #636366;
-  --icon-muted: #71717a;
+  --text-nav: #363940;
+  --text-secondary: #4e535d;
+  --text-muted: #575d69;
+  --text-faint: #5e6470;
+  --icon-muted: #5e6470;
 
-  /* Craft Primary Blue Accent & Active Soft Blue Tint */
-  --accent-blue: #007aff;
-  --accent-blue-hover: #0066d6;
-  --accent-blue-text: #0062cc;
-  --accent-blue-tint: #e1f0ff;
-  --accent-blue-ring: rgba(0, 122, 255, 0.22);
+  /* Accessible Deep Cobalt Primary Accent (>= 4.5:1 with white text) & Soft Active Tint */
+  --accent-blue: #1d4ed8;
+  --accent-blue-hover: #1e40af;
+  --accent-blue-text: #1d4ed8;
+  --accent-blue-tint: #ebf2ff;
+  --accent-blue-ring: rgba(29, 78, 216, 0.24);
 
   /* Semantic Micro-Indicators */
   --dot-success: #248a3d;

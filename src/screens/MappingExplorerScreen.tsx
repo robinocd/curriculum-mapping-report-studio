@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -20,8 +21,17 @@ import {
 } from '../utils/hierarchy';
 import { StatusRingIcon } from '../components/StatusBadge';
 
+const SHORT_STATUS_LABELS: Record<MappingStatus, string> = {
+  mapped: 'Mapped',
+  partially_mapped: 'Partial',
+  needs_review: 'Review',
+  unmapped: 'Unmapped',
+};
+
 interface MappingExplorerScreenProps {
   scopedTags: ResolvedTag[];
+  includedCount: number;
+  collapsedButIncludedCount: number;
   mapVersionId: string;
   expandedIds: Set<string>;
   selectedTagId: string | null;
@@ -34,9 +44,9 @@ interface MappingExplorerScreenProps {
 
 function DomainIcon({ domainId }: { domainId: string }) {
   const props = { size: 14, strokeWidth: 1.7, 'aria-hidden': true as const };
-  if (domainId === 'CP-000') return <Stethoscope {...props} color="#34c759" />;
-  if (domainId === 'PH-000') return <Shield {...props} color="#ff9500" />;
-  return <BookOpen {...props} color="#007aff" />;
+  if (domainId === 'CP-000') return <Stethoscope {...props} color="#15803d" />;
+  if (domainId === 'PH-000') return <Shield {...props} color="#b45309" />;
+  return <BookOpen {...props} color="#1d4ed8" />;
 }
 
 function getCourseTintClass(code: string): string {
@@ -48,6 +58,8 @@ function getCourseTintClass(code: string): string {
 
 export function MappingExplorerScreen({
   scopedTags,
+  includedCount,
+  collapsedButIncludedCount,
   mapVersionId,
   expandedIds,
   selectedTagId,
@@ -124,8 +136,9 @@ export function MappingExplorerScreen({
   ).length;
 
   return (
-    <div className="craft-sheet-scroll">
-      <div className="craft-sheet-inner">
+    <div className="craft-explorer-shell">
+      <div className="craft-sheet-scroll">
+        <div className="craft-sheet-inner">
         {/* Craft Editorial Sheet Header */}
         <header className="craft-sheet-header">
           <div>
@@ -400,18 +413,26 @@ export function MappingExplorerScreen({
                       <span className="linear-group-count">{domainItemCount}</span>
                     </span>
 
-                    <button
-                      type="button"
-                      className="linear-group-action"
-                      title={`Expand all in ${tag.title}`}
-                      aria-label={`Expand all nested tags in ${tag.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onExpandBranch(tag.id);
-                      }}
-                    >
-                      <Plus size={13.5} strokeWidth={1.7} aria-hidden="true" />
-                    </button>
+                    <span className="linear-row-right">
+                      <span
+                        className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
+                      >
+                        <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
+                        <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="linear-group-action"
+                        title={`Expand all in ${tag.title}`}
+                        aria-label={`Expand all nested tags in ${tag.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onExpandBranch(tag.id);
+                        }}
+                      >
+                        <Plus size={13.5} strokeWidth={1.7} aria-hidden="true" />
+                      </button>
+                    </span>
                   </div>
                 );
               }
@@ -467,7 +488,6 @@ export function MappingExplorerScreen({
                     )}
 
                     <span className="linear-row-code">{tag.code}</span>
-                    <StatusRingIcon status={tag.resolvedStatus} size={14} />
                     <span
                       className="linear-row-title"
                       style={{ fontWeight: tag.level === 1 ? 600 : 400 }}
@@ -478,6 +498,12 @@ export function MappingExplorerScreen({
                   </div>
 
                   <div className="linear-row-right">
+                    <span
+                      className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
+                    >
+                      <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
+                      <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
+                    </span>
                     {visibleCourses.map((cid) => (
                       <span key={cid} className={`craft-course-pill ${getCourseTintClass(cid)}`}>
                         {cid}
@@ -501,7 +527,27 @@ export function MappingExplorerScreen({
             })}
           </div>
         )}
+        </div>
       </div>
+
+      {/* Slim Sticky Workspace Footer — Live Visibility & Completeness Guarantee */}
+      <footer className="craft-workspace-footer" aria-live="polite">
+        <div className="craft-workspace-footer-left">
+          <span>
+            Visible: <strong>{displayedRows.length}</strong> of {scopedTags.length} tags
+          </span>
+          <span className="craft-workspace-footer-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="craft-workspace-footer-guarantee">
+            <CheckCircle2 size={13} color="#15693b" aria-hidden="true" />
+            <span>
+              Included in Preview &amp; Export: {includedCount}/{scopedTags.length} (
+              {collapsedButIncludedCount} collapsed preserved)
+            </span>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
