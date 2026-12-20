@@ -7,7 +7,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ListFilter,
-  Plus,
   Search,
   Shield,
   SlidersHorizontal,
@@ -18,6 +17,8 @@ import type { MappingStatus, ResolvedTag } from '../types/curriculum';
 import {
   STATUS_LABELS,
   filterHierarchyTags,
+  getDomainRollup,
+  getSubgroupRollup,
   getVisibleExpandedRows,
 } from '../utils/hierarchy';
 import { StatusRingIcon } from '../components/StatusBadge';
@@ -37,7 +38,6 @@ interface ReportWorkspaceScreenProps {
   expandedIds: Set<string>;
   selectedTagId: string | null;
   onToggleExpand: (tagId: string) => void;
-  onExpandBranch: (domainId: string) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
   onSelectTag: (tagId: string, openDetails?: boolean) => void;
@@ -52,7 +52,7 @@ interface DisplayPropsState {
 
 const DEFAULT_DISPLAY: DisplayPropsState = {
   coursePills: true,
-  parentPath: false,
+  parentPath: true,
   taxonomy: false,
   auditDate: true,
 };
@@ -78,7 +78,6 @@ export function ReportWorkspaceScreen({
   expandedIds,
   selectedTagId,
   onToggleExpand,
-  onExpandBranch,
   onExpandAll,
   onCollapseAll,
   onSelectTag,
@@ -170,7 +169,7 @@ export function ReportWorkspaceScreen({
                 Report Workspace
               </h1>
               <p className="craft-sheet-subtitle">
-                Review the complete read-only curriculum hierarchy included in this report. Expanding or collapsing rows only affects on-screen inspection.
+                Accreditation audit table for the complete read-only mapping dataset. Collapsing rows only affects on-screen inspection.
               </p>
             </div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -282,7 +281,11 @@ export function ReportWorkspaceScreen({
                 </button>
 
                 {filterOpen && (
-                  <div className="popover-panel craft-frosted-popover" role="dialog" aria-label="Filter by domain">
+                  <div
+                    className="popover-panel craft-frosted-popover craft-domain-filter-popover"
+                    role="dialog"
+                    aria-label="Filter by domain"
+                  >
                     <div className="popover-title">
                       <span>Filter Domain</span>
                       <button
@@ -310,10 +313,12 @@ export function ReportWorkspaceScreen({
                           className={`filter-popover-item ${domainFilter === d.id ? 'is-selected' : ''}`}
                           onClick={() => setDomainFilter(d.id)}
                         >
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span style={{ textAlign: 'left', flex: 1 }}>
                             {d.code} · {d.title}
                           </span>
-                          {domainFilter === d.id && <span style={{ color: 'var(--accent-blue)' }}>✓</span>}
+                          {domainFilter === d.id && (
+                            <span style={{ color: 'var(--accent-blue)', flexShrink: 0 }}>✓</span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -376,15 +381,15 @@ export function ReportWorkspaceScreen({
                           letterSpacing: '0.05em',
                         }}
                       >
-                        Visible Properties
+                        Visible Columns
                       </div>
                       <div className="popover-chip-grid">
                         {(
                           [
-                            ['coursePills', 'Courses'],
                             ['parentPath', 'Parent path'],
+                            ['coursePills', 'Courses'],
                             ['taxonomy', 'Taxonomy'],
-                            ['auditDate', 'Last audited'],
+                            ['auditDate', 'Audited'],
                           ] as const
                         ).map(([key, label]) => (
                           <button
@@ -479,7 +484,7 @@ export function ReportWorkspaceScreen({
             </div>
           )}
 
-          {/* Read-Only Craft Hierarchical Table (Zero Checkboxes, Dual-Encoded Status Pills) */}
+          {/* Structured Accreditation Audit Table */}
           {displayedRows.length === 0 ? (
             <div className="empty-state">
               <div className="empty-state-icon" aria-hidden="true">
@@ -492,25 +497,53 @@ export function ReportWorkspaceScreen({
               </button>
             </div>
           ) : (
-            <div className="craft-tree-list" role="tree" aria-label="Report workspace mapping table">
+            <div
+              className="craft-audit-table"
+              role="treegrid"
+              aria-label="Accreditation audit mapping table"
+            >
+              {/* Crisp Sticky Column Header Row */}
+              <div className="craft-audit-table-head" role="row">
+                <div role="columnheader">TAG &amp; OBJECTIVE</div>
+                <div role="columnheader">{displayProps.parentPath ? 'PARENT PATH' : ''}</div>
+                <div role="columnheader">{displayProps.coursePills ? 'LINKED COURSES' : ''}</div>
+                <div role="columnheader">STATUS</div>
+                <div role="columnheader" style={{ textAlign: 'right' }}>
+                  {displayProps.auditDate ? 'AUDITED' : ''}
+                </div>
+              </div>
+
               {displayedRows.map((tag) => {
                 const hasChildren = tag.childIds.length > 0;
                 const isExpanded = hasActiveFilters || expandedIds.has(tag.id);
                 const isSelected = selectedTagId === tag.id;
 
                 if (tag.level === 0) {
-                  const domainCount = scopedTags.filter((t) => t.domainId === tag.id).length;
+                  const rollup = getDomainRollup(scopedTags, tag.id);
                   return (
                     <div
                       key={tag.id}
-                      role="treeitem"
+                      role="row"
                       aria-level={1}
                       aria-expanded={isExpanded}
                       aria-selected={isSelected}
-                      className={`craft-tree-domain-band ${isSelected ? 'is-selected' : ''}`}
+                      tabIndex={0}
+                      className={`craft-audit-domain-band ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => onSelectTag(tag.id, true)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectTag(tag.id, true);
+                        } else if (e.key === 'ArrowRight' && !isExpanded) {
+                          e.preventDefault();
+                          onToggleExpand(tag.id);
+                        } else if (e.key === 'ArrowLeft' && isExpanded) {
+                          e.preventDefault();
+                          onToggleExpand(tag.id);
+                        }
+                      }}
                     >
-                      <span className="linear-group-left">
+                      <span className="linear-group-left" role="gridcell">
                         <button
                           type="button"
                           className="disclosure-btn"
@@ -534,28 +567,26 @@ export function ReportWorkspaceScreen({
                           {tag.code}
                         </span>
                         <span className="linear-group-title">{tag.title}</span>
-                        <span className="linear-group-count">{domainCount}</span>
+                        <span className="linear-group-count">{rollup.total}</span>
                       </span>
 
-                      <span className="linear-row-right">
-                        <span
-                          className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
-                        >
-                          <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
-                          <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
-                        </span>
-                        <button
-                          type="button"
-                          className="linear-group-action"
-                          title={`Expand all in ${tag.title}`}
-                          aria-label={`Expand all nested tags in ${tag.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onExpandBranch(tag.id);
-                          }}
-                        >
-                          <Plus size={13.5} strokeWidth={1.7} aria-hidden="true" />
-                        </button>
+                      <span className="linear-row-right" role="gridcell">
+                        {rollup.gaps > 0 ? (
+                          <span className="craft-rollup-pill craft-rollup-pill--gaps">
+                            <span className="craft-rollup-dot" aria-hidden="true" />
+                            <span>
+                              {rollup.mapped}/{rollup.total} mapped · {rollup.gaps}{' '}
+                              {rollup.gaps === 1 ? 'gap' : 'gaps'}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="craft-rollup-pill craft-rollup-pill--mapped">
+                            <StatusRingIcon status="mapped" size={12.5} />
+                            <span>
+                              {rollup.mapped}/{rollup.total} mapped
+                            </span>
+                          </span>
+                        )}
                       </span>
                     </div>
                   );
@@ -564,16 +595,18 @@ export function ReportWorkspaceScreen({
                 const visibleCourses = tag.resolvedCourseIds.slice(0, 2);
                 const overflowCourses = Math.max(0, tag.resolvedCourseIds.length - visibleCourses.length);
                 const shortAudit = tag.lastAudited.replace(/, \d{4}$/, '');
+                const subgroupRollup =
+                  tag.level === 1 ? getSubgroupRollup(scopedTags, tag.id) : null;
 
                 return (
                   <div
                     key={tag.id}
-                    role="treeitem"
+                    role="row"
                     aria-level={tag.level + 1}
                     aria-expanded={hasChildren ? isExpanded : undefined}
                     aria-selected={isSelected}
                     tabIndex={0}
-                    className={`craft-tree-row ${isSelected ? 'is-selected' : ''}`}
+                    className={`craft-audit-row ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => onSelectTag(tag.id, true)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -588,7 +621,8 @@ export function ReportWorkspaceScreen({
                       }
                     }}
                   >
-                    <div className="linear-row-left">
+                    {/* Col 1: TAG & OBJECTIVE */}
+                    <div className="linear-row-left" role="gridcell">
                       <span className="tree-guides" aria-hidden="true">
                         {Array.from({ length: tag.level }).map((_, idx) => (
                           <span key={idx} className="tree-guide-slot" />
@@ -621,39 +655,66 @@ export function ReportWorkspaceScreen({
                         {tag.title}
                       </span>
 
-                      {displayProps.parentPath && (
-                        <span className="linear-row-parent-hint">{tag.parentPath}</span>
-                      )}
-                    </div>
-
-                    <div className="linear-row-right">
-                      <span
-                        className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
-                      >
-                        <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
-                        <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
-                      </span>
                       {displayProps.taxonomy && (
                         <span className="craft-course-pill craft-course-pill--slate">
                           {tag.taxonomyLabel}
                         </span>
                       )}
-                      {displayProps.coursePills &&
-                        visibleCourses.map((cid) => (
-                          <span key={cid} className={`craft-course-pill ${getCourseTintClass(cid)}`}>
-                            {cid}
+                    </div>
+
+                    {/* Col 2: PARENT PATH */}
+                    <div className="craft-audit-parent-path" role="gridcell" title={tag.parentPath}>
+                      {displayProps.parentPath ? tag.parentPath : ''}
+                    </div>
+
+                    {/* Col 3: LINKED COURSES */}
+                    <div className="craft-audit-courses-cell" role="gridcell">
+                      {displayProps.coursePills ? (
+                        visibleCourses.length === 0 ? (
+                          <span className="linear-meta-text">—</span>
+                        ) : (
+                          <>
+                            {visibleCourses.map((cid) => (
+                              <span
+                                key={cid}
+                                className={`craft-course-pill ${getCourseTintClass(cid)}`}
+                              >
+                                {cid}
+                              </span>
+                            ))}
+                            {overflowCourses > 0 && (
+                              <span className="craft-course-pill craft-course-pill--slate">
+                                +{overflowCourses}
+                              </span>
+                            )}
+                          </>
+                        )
+                      ) : null}
+                    </div>
+
+                    {/* Col 4: STATUS */}
+                    <div className="craft-audit-status-cell" role="gridcell">
+                      {subgroupRollup && subgroupRollup.gaps > 0 ? (
+                        <span className="craft-rollup-pill craft-rollup-pill--gaps">
+                          <span className="craft-rollup-dot" aria-hidden="true" />
+                          <span>
+                            {subgroupRollup.gaps}{' '}
+                            {subgroupRollup.gaps === 1 ? 'gap' : 'gaps'}
                           </span>
-                        ))}
-                      {displayProps.coursePills && overflowCourses > 0 && (
-                        <span className="craft-course-pill craft-course-pill--slate">
-                          +{overflowCourses}
+                        </span>
+                      ) : (
+                        <span
+                          className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
+                        >
+                          <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
+                          <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
                         </span>
                       )}
-                      {displayProps.auditDate && (
-                        <span className="linear-meta-text" style={{ minWidth: 44, textAlign: 'right' }}>
-                          {shortAudit}
-                        </span>
-                      )}
+                    </div>
+
+                    {/* Col 5: AUDITED */}
+                    <div className="craft-audit-date-cell" role="gridcell">
+                      {displayProps.auditDate ? shortAudit : ''}
                     </div>
                   </div>
                 );

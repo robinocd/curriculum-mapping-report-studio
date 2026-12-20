@@ -170,8 +170,7 @@ function parseInitialUrlState() {
       )
     : undefined;
 
-  const selectedTagId =
-    matchedTag?.id ?? (screen === 'validation' ? 'BF-203' : 'BF-101');
+  const selectedTagId = matchedTag?.id ?? 'BF-203';
 
   const rightInspectorOpen =
     screen === 'explorer' || screen === 'workspace' || screen === 'validation';
@@ -184,7 +183,7 @@ function parseInitialUrlState() {
   const expandedIds =
     rawCollapsed === 'all'
       ? new Set<string>()
-      : new Set<string>(['BF-000', 'BF-100', 'CP-000', 'CP-100', 'PH-000']);
+      : new Set<string>(['BF-000', 'BF-100', 'BF-200', 'CP-000', 'CP-100']);
 
   if (matchedTag && rawCollapsed !== 'all') {
     const byId = new Map(defaultScoped.map((t) => [t.id, t]));
@@ -370,7 +369,10 @@ export function App() {
     const targetScreen: ScreenId = screen === 'details' ? 'explorer' : screen;
     if (targetScreen === 'explorer' || targetScreen === 'workspace') {
       if (!selectedTagId || !scopedTags.some((t) => t.id === selectedTagId)) {
-        const preferred = scopedTags.find((t) => t.level === 2) ?? scopedTags[0];
+        const preferred =
+          scopedTags.find((t) => t.id === 'BF-203') ??
+          scopedTags.find((t) => t.level === 2) ??
+          scopedTags[0];
         if (preferred) setSelectedTagId(preferred.id);
       }
       setInspectorTab('details');
@@ -563,18 +565,6 @@ export function App() {
   const handleCollapseAll = () => {
     setExpandedIds(new Set());
     announce('Collapsed all hierarchy groups. Report completeness remains unchanged.');
-  };
-
-  const handleExpandBranch = (domainId: string) => {
-    const branchExpandable = scopedTags
-      .filter((t) => t.domainId === domainId && t.childIds.length > 0)
-      .map((t) => t.id);
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      for (const id of branchExpandable) next.add(id);
-      return next;
-    });
-    announce(`Expanded all nested tags in domain ${domainId}.`);
   };
 
   const handleInspectPinnedFlag = (reportId: string, tagId: string) => {
@@ -970,8 +960,6 @@ export function App() {
         }}
         onQuickCreateReport={() => handleCreateNewReport()}
         onSelectTagFromStudio={handleSelectTagFromStudio}
-        onExpandAll={handleExpandAll}
-        onCollapseAll={handleCollapseAll}
       >
         {activeScreen === 'dashboard' && (
           <DashboardScreen
@@ -1019,7 +1007,6 @@ export function App() {
             expandedIds={expandedIds}
             selectedTagId={selectedTagId}
             onToggleExpand={handleToggleExpand}
-            onExpandBranch={handleExpandBranch}
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
             onSelectTag={handleSelectTag}
@@ -1035,7 +1022,6 @@ export function App() {
             expandedIds={expandedIds}
             selectedTagId={selectedTagId}
             onToggleExpand={handleToggleExpand}
-            onExpandBranch={handleExpandBranch}
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
             onSelectTag={(id, open) => {

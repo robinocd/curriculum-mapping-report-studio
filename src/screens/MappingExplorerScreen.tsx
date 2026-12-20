@@ -7,7 +7,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ListFilter,
-  Plus,
   Search,
   Shield,
   Stethoscope,
@@ -17,6 +16,8 @@ import type { MappingStatus, ResolvedTag } from '../types/curriculum';
 import {
   STATUS_LABELS,
   filterHierarchyTags,
+  getDomainRollup,
+  getSubgroupRollup,
   getVisibleExpandedRows,
 } from '../utils/hierarchy';
 import { StatusRingIcon } from '../components/StatusBadge';
@@ -36,7 +37,6 @@ interface MappingExplorerScreenProps {
   expandedIds: Set<string>;
   selectedTagId: string | null;
   onToggleExpand: (tagId: string) => void;
-  onExpandBranch: (domainId: string) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
   onSelectTag: (tagId: string, openDetails?: boolean) => void;
@@ -64,7 +64,6 @@ export function MappingExplorerScreen({
   expandedIds,
   selectedTagId,
   onToggleExpand,
-  onExpandBranch,
   onExpandAll,
   onCollapseAll,
   onSelectTag,
@@ -139,394 +138,433 @@ export function MappingExplorerScreen({
     <div className="craft-explorer-shell">
       <div className="craft-sheet-scroll">
         <div className="craft-sheet-inner">
-        {/* Craft Editorial Sheet Header */}
-        <header className="craft-sheet-header">
-          <div>
-            <h1 id="main-heading" tabIndex={-1} className="craft-sheet-title">
-              Mapping Explorer
-            </h1>
-            <p className="craft-sheet-subtitle">
-              Inspect hierarchical curriculum tags, parent-child structure, and linked courses in{' '}
-              <code>{mapVersionId}</code>.
-            </p>
-          </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <button
-              type="button"
-              className={`craft-tactile-pill ${expandedCount === expandableCount ? 'is-active' : ''}`}
-              onClick={onExpandAll}
-            >
-              <ChevronsUpDown size={13.5} strokeWidth={1.7} aria-hidden="true" />
-              <span>Expand all</span>
-            </button>
-            <button
-              type="button"
-              className={`craft-tactile-pill ${expandedCount === 0 ? 'is-active' : ''}`}
-              onClick={onCollapseAll}
-            >
-              <ChevronsDownUp size={13.5} strokeWidth={1.7} aria-hidden="true" />
-              <span>Collapse all</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Craft Filter Pill Strip + Soft-Gray Search */}
-        <search className="craft-sheet-toolbar" aria-label="Filter and search curriculum tags">
-          <div className="craft-pill-group" role="tablist" aria-label="Filter tags by status">
-            {(
-              [
-                ['all', 'All', statusCounts.all],
-                ['mapped', 'Mapped', statusCounts.mapped],
-                ['partially_mapped', 'Partial', statusCounts.partially_mapped],
-                ['unmapped', 'Unmapped', statusCounts.unmapped],
-                ['needs_review', 'Review', statusCounts.needs_review],
-              ] as const
-            ).map(([val, label, count]) => (
+          {/* Craft Editorial Sheet Header */}
+          <header className="craft-sheet-header">
+            <div>
+              <h1 id="main-heading" tabIndex={-1} className="craft-sheet-title">
+                Mapping Explorer
+              </h1>
+              <p className="craft-sheet-subtitle">
+                Inspect hierarchical curriculum tags, parent-child structure, and linked courses in{' '}
+                <code>{mapVersionId}</code>.
+              </p>
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <button
-                key={val}
                 type="button"
-                role="tab"
-                aria-selected={statusFilter === val}
-                className={`craft-filter-pill ${statusFilter === val ? 'is-active' : ''}`}
-                style={{ height: 28, padding: '0 10px', fontSize: 12.5 }}
-                onClick={() => setStatusFilter(val)}
+                className={`craft-tactile-pill ${expandedCount === expandableCount ? 'is-active' : ''}`}
+                onClick={onExpandAll}
               >
-                {val !== 'all' && <StatusRingIcon status={val} size={12.5} />}
-                <span>{label}</span>
-                <span className="craft-filter-pill-count">{count}</span>
+                <ChevronsUpDown size={13.5} strokeWidth={1.7} aria-hidden="true" />
+                <span>Expand all</span>
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                className={`craft-tactile-pill ${expandedCount === 0 ? 'is-active' : ''}`}
+                onClick={onCollapseAll}
+              >
+                <ChevronsDownUp size={13.5} strokeWidth={1.7} aria-hidden="true" />
+                <span>Collapse all</span>
+              </button>
+            </div>
+          </header>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <div className="linear-inline-search" style={{ width: 176 }}>
-              <Search
-                size={13}
-                strokeWidth={1.7}
-                style={{ position: 'absolute', left: 9, color: 'var(--text-muted)', pointerEvents: 'none' }}
-                aria-hidden="true"
-              />
-              <label htmlFor="explorer-search" className="visually-hidden">
-                Search curriculum tags
-              </label>
-              <input
-                id="explorer-search"
-                type="search"
-                placeholder="Search tags..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              {searchQuery && (
+          {/* Craft Filter Pill Strip + Soft-Gray Search */}
+          <search className="craft-sheet-toolbar" aria-label="Filter and search curriculum tags">
+            <div className="craft-pill-group" role="tablist" aria-label="Filter tags by status">
+              {(
+                [
+                  ['all', 'All', statusCounts.all],
+                  ['mapped', 'Mapped', statusCounts.mapped],
+                  ['partially_mapped', 'Partial', statusCounts.partially_mapped],
+                  ['unmapped', 'Unmapped', statusCounts.unmapped],
+                  ['needs_review', 'Review', statusCounts.needs_review],
+                ] as const
+              ).map(([val, label, count]) => (
+                <button
+                  key={val}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusFilter === val}
+                  className={`craft-filter-pill ${statusFilter === val ? 'is-active' : ''}`}
+                  style={{ height: 28, padding: '0 10px', fontSize: 12.5 }}
+                  onClick={() => setStatusFilter(val)}
+                >
+                  {val !== 'all' && <StatusRingIcon status={val} size={12.5} />}
+                  <span>{label}</span>
+                  <span className="craft-filter-pill-count">{count}</span>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <div className="linear-inline-search" style={{ width: 176 }}>
+                <Search
+                  size={13}
+                  strokeWidth={1.7}
+                  style={{ position: 'absolute', left: 9, color: 'var(--text-muted)', pointerEvents: 'none' }}
+                  aria-hidden="true"
+                />
+                <label htmlFor="explorer-search" className="visually-hidden">
+                  Search curriculum tags
+                </label>
+                <input
+                  id="explorer-search"
+                  type="search"
+                  placeholder="Search tags..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="search-clear-btn"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                  >
+                    <X size={10} strokeWidth={2.3} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="popover-anchor" ref={filterRef}>
                 <button
                   type="button"
-                  className="search-clear-btn"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  className={`craft-tactile-pill ${filterOpen || domainFilter !== 'all' ? 'is-active' : ''}`}
+                  aria-expanded={filterOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setFilterOpen((prev) => !prev)}
                 >
-                  <X size={10} strokeWidth={2.3} aria-hidden="true" />
+                  <ListFilter size={13.5} strokeWidth={1.7} aria-hidden="true" />
+                  <span>Filter</span>
                 </button>
-              )}
-            </div>
 
-            <div className="popover-anchor" ref={filterRef}>
-              <button
-                type="button"
-                className={`craft-tactile-pill ${filterOpen || domainFilter !== 'all' ? 'is-active' : ''}`}
-                aria-expanded={filterOpen}
-                aria-haspopup="dialog"
-                onClick={() => setFilterOpen((prev) => !prev)}
-              >
-                <ListFilter size={13.5} strokeWidth={1.7} aria-hidden="true" />
-                <span>Filter</span>
-              </button>
-
-              {filterOpen && (
-                <div className="popover-panel craft-frosted-popover" role="dialog" aria-label="Filter by domain">
-                  <div className="popover-title">
-                    <span>Filter Domain</span>
-                    <button
-                      type="button"
-                      className="craft-close-circle"
-                      aria-label="Close filter"
-                      onClick={() => setFilterOpen(false)}
-                    >
-                      <X size={11} strokeWidth={2.3} aria-hidden="true" />
-                    </button>
+                {filterOpen && (
+                  <div
+                    className="popover-panel craft-frosted-popover craft-domain-filter-popover"
+                    role="dialog"
+                    aria-label="Filter by domain"
+                  >
+                    <div className="popover-title">
+                      <span>Filter Domain</span>
+                      <button
+                        type="button"
+                        className="craft-close-circle"
+                        aria-label="Close filter"
+                        onClick={() => setFilterOpen(false)}
+                      >
+                        <X size={11} strokeWidth={2.3} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <button
+                        type="button"
+                        className={`filter-popover-item ${domainFilter === 'all' ? 'is-selected' : ''}`}
+                        onClick={() => setDomainFilter('all')}
+                      >
+                        <span>All domains</span>
+                        {domainFilter === 'all' && <span style={{ color: 'var(--accent-blue)' }}>✓</span>}
+                      </button>
+                      {domains.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={`filter-popover-item ${domainFilter === d.id ? 'is-selected' : ''}`}
+                          onClick={() => setDomainFilter(d.id)}
+                        >
+                          <span style={{ textAlign: 'left', flex: 1 }}>
+                            {d.code} · {d.title}
+                          </span>
+                          {domainFilter === d.id && (
+                            <span style={{ color: 'var(--accent-blue)', flexShrink: 0 }}>✓</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="craft-popover-footer">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setDomainFilter('all');
+                          setFilterOpen(false);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setFilterOpen(false)}
+                      >
+                        Apply
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                )}
+              </div>
+            </div>
+          </search>
+
+          {/* Active Filter Chips */}
+          {hasActiveFilters && (
+            <div className="craft-inline-chips">
+              <div className="linear-chip-group">
+                {statusFilter !== 'all' && (
+                  <span className="linear-filter-chip">
+                    <span className="linear-chip-seg">Status</span>
+                    <span className="linear-chip-seg linear-chip-op">is</span>
+                    <span className="linear-chip-seg">{STATUS_LABELS[statusFilter]}</span>
                     <button
                       type="button"
-                      className={`filter-popover-item ${domainFilter === 'all' ? 'is-selected' : ''}`}
+                      className="linear-chip-close"
+                      aria-label="Remove status filter"
+                      onClick={() => setStatusFilter('all')}
+                    >
+                      <X size={11} aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+                {domainFilter !== 'all' && (
+                  <span className="linear-filter-chip">
+                    <span className="linear-chip-seg">Domain</span>
+                    <span className="linear-chip-seg linear-chip-op">is</span>
+                    <span className="linear-chip-seg">{domainFilter}</span>
+                    <button
+                      type="button"
+                      className="linear-chip-close"
+                      aria-label="Remove domain filter"
                       onClick={() => setDomainFilter('all')}
                     >
-                      <span>All domains</span>
-                      {domainFilter === 'all' && <span style={{ color: 'var(--accent-blue)' }}>✓</span>}
+                      <X size={11} aria-hidden="true" />
                     </button>
-                    {domains.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        className={`filter-popover-item ${domainFilter === d.id ? 'is-selected' : ''}`}
-                        onClick={() => setDomainFilter(d.id)}
-                      >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {d.code} · {d.title}
-                        </span>
-                        {domainFilter === d.id && <span style={{ color: 'var(--accent-blue)' }}>✓</span>}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="craft-popover-footer">
+                  </span>
+                )}
+                {searchQuery.trim() !== '' && (
+                  <span className="linear-filter-chip">
+                    <span className="linear-chip-seg">Search</span>
+                    <span className="linear-chip-seg linear-chip-op">“{searchQuery.trim()}”</span>
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setDomainFilter('all');
-                        setFilterOpen(false);
+                      className="linear-chip-close"
+                      aria-label="Remove search filter"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      <X size={11} aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>
+                Clear all
+              </button>
+            </div>
+          )}
+
+          {/* Airy Craft Hierarchical Tree */}
+          {displayedRows.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon" aria-hidden="true">
+                <Search size={18} />
+              </div>
+              <h2>No curriculum tags matching current filters</h2>
+              <p>Adjust or clear your active search criteria to explore the full hierarchy.</p>
+              <button type="button" className="btn btn-secondary" onClick={clearFilters}>
+                Clear Filters
+              </button>
+            </div>
+          ) : (
+            <div className="craft-tree-list" role="tree" aria-label="Curriculum tag hierarchy">
+              {displayedRows.map((tag) => {
+                const hasChildren = tag.childIds.length > 0;
+                const isExpanded = hasActiveFilters || expandedIds.has(tag.id);
+                const isSelected = selectedTagId === tag.id;
+
+                if (tag.level === 0) {
+                  const rollup = getDomainRollup(scopedTags, tag.id);
+                  return (
+                    <div
+                      key={tag.id}
+                      role="treeitem"
+                      aria-level={1}
+                      aria-expanded={isExpanded}
+                      aria-selected={isSelected}
+                      tabIndex={0}
+                      className={`craft-tree-domain-band ${isSelected ? 'is-selected' : ''}`}
+                      onClick={() => onSelectTag(tag.id, true)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectTag(tag.id, true);
+                        } else if (e.key === 'ArrowRight' && !isExpanded) {
+                          e.preventDefault();
+                          onToggleExpand(tag.id);
+                        } else if (e.key === 'ArrowLeft' && isExpanded) {
+                          e.preventDefault();
+                          onToggleExpand(tag.id);
+                        }
                       }}
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => setFilterOpen(false)}
-                    >
-                      Apply
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </search>
+                      <span className="linear-group-left">
+                        <button
+                          type="button"
+                          className="disclosure-btn"
+                          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${tag.title}`}
+                          aria-expanded={isExpanded}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleExpand(tag.id);
+                          }}
+                        >
+                          {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        </button>
+                        <DomainIcon domainId={tag.id} />
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11.5,
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          {tag.code}
+                        </span>
+                        <span className="linear-group-title">{tag.title}</span>
+                        <span className="linear-group-count">{rollup.total}</span>
+                      </span>
 
-        {/* Active Filter Chips */}
-        {hasActiveFilters && (
-          <div className="craft-inline-chips">
-            <div className="linear-chip-group">
-              {statusFilter !== 'all' && (
-                <span className="linear-filter-chip">
-                  <span className="linear-chip-seg">Status</span>
-                  <span className="linear-chip-seg linear-chip-op">is</span>
-                  <span className="linear-chip-seg">{STATUS_LABELS[statusFilter]}</span>
-                  <button
-                    type="button"
-                    className="linear-chip-close"
-                    aria-label="Remove status filter"
-                    onClick={() => setStatusFilter('all')}
-                  >
-                    <X size={11} aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-              {domainFilter !== 'all' && (
-                <span className="linear-filter-chip">
-                  <span className="linear-chip-seg">Domain</span>
-                  <span className="linear-chip-seg linear-chip-op">is</span>
-                  <span className="linear-chip-seg">{domainFilter}</span>
-                  <button
-                    type="button"
-                    className="linear-chip-close"
-                    aria-label="Remove domain filter"
-                    onClick={() => setDomainFilter('all')}
-                  >
-                    <X size={11} aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-              {searchQuery.trim() !== '' && (
-                <span className="linear-filter-chip">
-                  <span className="linear-chip-seg">Search</span>
-                  <span className="linear-chip-seg linear-chip-op">“{searchQuery.trim()}”</span>
-                  <button
-                    type="button"
-                    className="linear-chip-close"
-                    aria-label="Remove search filter"
-                    onClick={() => setSearchQuery('')}
-                  >
-                    <X size={11} aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-            </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>
-              Clear all
-            </button>
-          </div>
-        )}
+                      <span className="linear-row-right">
+                        {rollup.gaps > 0 ? (
+                          <span className="craft-rollup-pill craft-rollup-pill--gaps">
+                            <span className="craft-rollup-dot" aria-hidden="true" />
+                            <span>
+                              {rollup.mapped}/{rollup.total} mapped · {rollup.gaps}{' '}
+                              {rollup.gaps === 1 ? 'gap' : 'gaps'}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="craft-rollup-pill craft-rollup-pill--mapped">
+                            <StatusRingIcon status="mapped" size={12.5} />
+                            <span>
+                              {rollup.mapped}/{rollup.total} mapped
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                }
 
-        {/* Airy Craft Hierarchical Tree */}
-        {displayedRows.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">
-              <Search size={18} />
-            </div>
-            <h2>No curriculum tags matching current filters</h2>
-            <p>Adjust or clear your active search criteria to explore the full hierarchy.</p>
-            <button type="button" className="btn btn-secondary" onClick={clearFilters}>
-              Clear Filters
-            </button>
-          </div>
-        ) : (
-          <div className="craft-tree-list" role="tree" aria-label="Curriculum tag hierarchy">
-            {displayedRows.map((tag) => {
-              const hasChildren = tag.childIds.length > 0;
-              const isExpanded = hasActiveFilters || expandedIds.has(tag.id);
-              const isSelected = selectedTagId === tag.id;
-              const domainItemCount =
-                tag.level === 0
-                  ? scopedTags.filter((t) => t.domainId === tag.id).length
-                  : 0;
+                const visibleCourses = tag.resolvedCourseIds.slice(0, 2);
+                const overflowCourses = Math.max(0, tag.resolvedCourseIds.length - visibleCourses.length);
+                const subgroupRollup =
+                  tag.level === 1 ? getSubgroupRollup(scopedTags, tag.id) : null;
 
-              if (tag.level === 0) {
                 return (
                   <div
                     key={tag.id}
                     role="treeitem"
-                    aria-level={1}
-                    aria-expanded={isExpanded}
+                    aria-level={tag.level + 1}
+                    aria-expanded={hasChildren ? isExpanded : undefined}
                     aria-selected={isSelected}
-                    className={`craft-tree-domain-band ${isSelected ? 'is-selected' : ''}`}
+                    tabIndex={0}
+                    className={`craft-tree-row ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => onSelectTag(tag.id, true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectTag(tag.id, true);
+                      } else if (e.key === 'ArrowRight' && hasChildren && !isExpanded) {
+                        e.preventDefault();
+                        onToggleExpand(tag.id);
+                      } else if (e.key === 'ArrowLeft' && hasChildren && isExpanded) {
+                        e.preventDefault();
+                        onToggleExpand(tag.id);
+                      }
+                    }}
                   >
-                    <span className="linear-group-left">
-                      <button
-                        type="button"
-                        className="disclosure-btn"
-                        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${tag.title}`}
-                        aria-expanded={isExpanded}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleExpand(tag.id);
-                        }}
-                      >
-                        {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                      </button>
-                      <DomainIcon domainId={tag.id} />
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        {tag.code}
+                    <div className="linear-row-left">
+                      <span className="tree-guides" aria-hidden="true">
+                        {Array.from({ length: tag.level }).map((_, idx) => (
+                          <span key={idx} className="tree-guide-slot" />
+                        ))}
                       </span>
-                      <span className="linear-group-title">{tag.title}</span>
-                      <span className="linear-group-count">{domainItemCount}</span>
-                    </span>
 
-                    <span className="linear-row-right">
+                      {hasChildren ? (
+                        <button
+                          type="button"
+                          className="disclosure-btn"
+                          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${tag.title}`}
+                          aria-expanded={isExpanded}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleExpand(tag.id);
+                          }}
+                        >
+                          {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        </button>
+                      ) : (
+                        <span className="disclosure-spacer" aria-hidden="true" />
+                      )}
+
+                      <span className="linear-row-code">{tag.code}</span>
                       <span
-                        className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
+                        className="linear-row-title"
+                        style={{ fontWeight: tag.level === 1 ? 600 : 400 }}
+                        title={tag.title}
                       >
-                        <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
-                        <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
+                        {tag.title}
                       </span>
-                      <button
-                        type="button"
-                        className="linear-group-action"
-                        title={`Expand all in ${tag.title}`}
-                        aria-label={`Expand all nested tags in ${tag.title}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onExpandBranch(tag.id);
-                        }}
-                      >
-                        <Plus size={13.5} strokeWidth={1.7} aria-hidden="true" />
-                      </button>
-                    </span>
+                    </div>
+
+                    {/* Fixed-Width Metadata Grid: [Status Pill | Course Chips | Course Count] */}
+                    <div className="craft-explorer-meta-grid">
+                      <div className="craft-explorer-meta-status">
+                        {subgroupRollup && subgroupRollup.gaps > 0 ? (
+                          <span className="craft-rollup-pill craft-rollup-pill--gaps">
+                            <span className="craft-rollup-dot" aria-hidden="true" />
+                            <span>
+                              {subgroupRollup.gaps}{' '}
+                              {subgroupRollup.gaps === 1 ? 'gap' : 'gaps'}
+                            </span>
+                          </span>
+                        ) : (
+                          <span
+                            className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
+                          >
+                            <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
+                            <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="craft-explorer-meta-courses">
+                        {visibleCourses.map((cid) => (
+                          <span key={cid} className={`craft-course-pill ${getCourseTintClass(cid)}`}>
+                            {cid}
+                          </span>
+                        ))}
+                        {overflowCourses > 0 && (
+                          <span className="craft-course-pill craft-course-pill--slate">
+                            +{overflowCourses}
+                          </span>
+                        )}
+                      </div>
+
+                      <span className="craft-explorer-meta-count">
+                        {tag.resolvedCourseIds.length === 0
+                          ? '0 courses'
+                          : `${tag.resolvedCourseIds.length} ${
+                              tag.resolvedCourseIds.length === 1 ? 'course' : 'courses'
+                            }`}
+                      </span>
+                    </div>
                   </div>
                 );
-              }
-
-              const visibleCourses = tag.resolvedCourseIds.slice(0, 2);
-              const overflowCourses = Math.max(0, tag.resolvedCourseIds.length - visibleCourses.length);
-
-              return (
-                <div
-                  key={tag.id}
-                  role="treeitem"
-                  aria-level={tag.level + 1}
-                  aria-expanded={hasChildren ? isExpanded : undefined}
-                  aria-selected={isSelected}
-                  tabIndex={0}
-                  className={`craft-tree-row ${isSelected ? 'is-selected' : ''}`}
-                  onClick={() => onSelectTag(tag.id, true)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectTag(tag.id, true);
-                    } else if (e.key === 'ArrowRight' && hasChildren && !isExpanded) {
-                      e.preventDefault();
-                      onToggleExpand(tag.id);
-                    } else if (e.key === 'ArrowLeft' && hasChildren && isExpanded) {
-                      e.preventDefault();
-                      onToggleExpand(tag.id);
-                    }
-                  }}
-                >
-                  <div className="linear-row-left">
-                    <span className="tree-guides" aria-hidden="true">
-                      {Array.from({ length: tag.level }).map((_, idx) => (
-                        <span key={idx} className="tree-guide-slot" />
-                      ))}
-                    </span>
-
-                    {hasChildren ? (
-                      <button
-                        type="button"
-                        className="disclosure-btn"
-                        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${tag.title}`}
-                        aria-expanded={isExpanded}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleExpand(tag.id);
-                        }}
-                      >
-                        {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                      </button>
-                    ) : (
-                      <span className="disclosure-spacer" aria-hidden="true" />
-                    )}
-
-                    <span className="linear-row-code">{tag.code}</span>
-                    <span
-                      className="linear-row-title"
-                      style={{ fontWeight: tag.level === 1 ? 600 : 400 }}
-                      title={tag.title}
-                    >
-                      {tag.title}
-                    </span>
-                  </div>
-
-                  <div className="linear-row-right">
-                    <span
-                      className={`craft-row-status-pill craft-row-status-pill--${tag.resolvedStatus}`}
-                    >
-                      <StatusRingIcon status={tag.resolvedStatus} size={12.5} />
-                      <span>{SHORT_STATUS_LABELS[tag.resolvedStatus]}</span>
-                    </span>
-                    {visibleCourses.map((cid) => (
-                      <span key={cid} className={`craft-course-pill ${getCourseTintClass(cid)}`}>
-                        {cid}
-                      </span>
-                    ))}
-                    {overflowCourses > 0 && (
-                      <span className="craft-course-pill craft-course-pill--slate">
-                        +{overflowCourses}
-                      </span>
-                    )}
-                    <span className="linear-meta-text" style={{ minWidth: 56, textAlign: 'right' }}>
-                      {tag.resolvedCourseIds.length === 0
-                        ? 'Unlinked'
-                        : `${tag.resolvedCourseIds.length} ${
-                            tag.resolvedCourseIds.length === 1 ? 'course' : 'courses'
-                          }`}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+              })}
+            </div>
+          )}
         </div>
       </div>
 

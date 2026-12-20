@@ -212,6 +212,30 @@ export function getDescendantIds(tags: ResolvedTag[], rootId: string): string[] 
 }
 
 /**
+ * Computes truthful rollup coverage for Domain (L0) and Sub-group (L1) rows
+ * from their actual descendants so mapping gaps are never hidden behind a green "Mapped" pill.
+ */
+export function getDomainRollup(
+  scopedTags: ResolvedTag[],
+  domainId: string
+): { mapped: number; total: number; gaps: number } {
+  const domainTags = scopedTags.filter((t) => t.domainId === domainId);
+  const mapped = domainTags.filter((t) => t.resolvedStatus === 'mapped').length;
+  const total = domainTags.length;
+  return { mapped, total, gaps: Math.max(0, total - mapped) };
+}
+
+export function getSubgroupRollup(
+  scopedTags: ResolvedTag[],
+  subgroupId: string
+): { mapped: number; total: number; gaps: number } {
+  const children = scopedTags.filter((t) => t.parentId === subgroupId);
+  const mapped = children.filter((t) => t.resolvedStatus === 'mapped').length;
+  const total = children.length;
+  return { mapped, total, gaps: Math.max(0, total - mapped) };
+}
+
+/**
  * Derives proposed validation flags from the scoped dataset (prototype checks).
  */
 export function deriveValidationFlags(tags: ResolvedTag[]): ValidationFlag[] {

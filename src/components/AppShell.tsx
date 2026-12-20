@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ChevronsDownUp,
-  ChevronsUpDown,
   Download,
   FileCheck2,
   FilePlus2,
@@ -79,8 +77,6 @@ interface AppShellProps {
   onOpenValidationQueue: () => void;
   onQuickCreateReport: () => void;
   onSelectTagFromStudio: (tagId: string, goToScreen?: ScreenId) => void;
-  onExpandAll: () => void;
-  onCollapseAll: () => void;
   children: ReactNode;
 }
 
@@ -108,8 +104,6 @@ export function AppShell({
   onOpenValidationQueue,
   onQuickCreateReport,
   onSelectTagFromStudio,
-  onExpandAll,
-  onCollapseAll,
   children,
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -168,13 +162,6 @@ export function AppShell({
   const normalizedScreen: ScreenId = activeScreen === 'details' ? 'explorer' : activeScreen;
   const activeStepIndex = WORKFLOW_STEPS.findIndex((s) => s.id === normalizedScreen);
   const isDashboard = activeScreen === 'dashboard';
-  const isTreeOrListScreen =
-    activeScreen === 'explorer' ||
-    activeScreen === 'details' ||
-    activeScreen === 'workspace' ||
-    activeScreen === 'validation';
-  const isHierarchyTreeScreen =
-    activeScreen === 'explorer' || activeScreen === 'details' || activeScreen === 'workspace';
 
   const tocItems = useMemo(
     () => scopedTags.filter((t) => t.level === 0 || t.level === 1),
@@ -871,55 +858,6 @@ export function AppShell({
                   </>
                 )}
               </div>
-
-              {/* Floating Bottom-Left Capsule ONLY on Hierarchy/List Screens */}
-              {isTreeOrListScreen && (
-                <div className="craft-studio-floating-switcher">
-                  {isHierarchyTreeScreen ? (
-                    <div className="craft-studio-pill-switch" role="group" aria-label="Hierarchy expand controls">
-                      <button
-                        type="button"
-                        className="craft-studio-pill-opt"
-                        title="Expand all hierarchy levels"
-                        aria-label="Expand all hierarchy levels"
-                        onClick={onExpandAll}
-                      >
-                        <ChevronsUpDown size={14} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="craft-studio-pill-opt"
-                        title="Collapse all hierarchy levels"
-                        aria-label="Collapse all hierarchy levels"
-                        onClick={onCollapseAll}
-                      >
-                        <ChevronsDownUp size={14} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="craft-studio-pill-switch" role="group" aria-label="Quick view toggle">
-                      <button
-                        type="button"
-                        className="craft-studio-pill-opt"
-                        title="Open Mapping Explorer"
-                        aria-label="Open Mapping Explorer"
-                        onClick={() => onNavigate('explorer')}
-                      >
-                        <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="craft-studio-pill-opt"
-                        title="Open Full Mapping Review"
-                        aria-label="Open Full Mapping Review"
-                        onClick={() => onNavigate('workspace')}
-                      >
-                        <TableProperties size={14} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
         </aside>

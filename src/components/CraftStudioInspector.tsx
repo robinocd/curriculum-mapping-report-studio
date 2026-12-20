@@ -240,27 +240,19 @@ export function CraftStudioInspector({
                       </dd>
                       <dt>Domain</dt>
                       <dd>
-                        <Tag size={12} color="#5e6470" aria-hidden="true" />
-                        <span
-                          style={{
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {selectedTag.domainTitle}
-                        </span>
+                        <Tag size={12} color="#5e6470" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                        <span>{selectedTag.domainTitle}</span>
                       </dd>
                       <dt>Map</dt>
                       <dd>
-                        <GitBranch size={12} color="#5e6470" aria-hidden="true" />
+                        <GitBranch size={12} color="#5e6470" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                           {version?.code ?? setup.mapVersionId}
                         </code>
                       </dd>
                       <dt>Audited</dt>
                       <dd>
-                        <Calendar size={12} color="#5e6470" aria-hidden="true" />
+                        <Calendar size={12} color="#5e6470" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         <span>{selectedTag.lastAudited}</span>
                       </dd>
                     </dl>
@@ -443,9 +435,9 @@ export function CraftStudioInspector({
                     <div
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
+                        alignItems: 'flex-start',
                         justifyContent: 'space-between',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <span
@@ -453,9 +445,7 @@ export function CraftStudioInspector({
                           fontSize: 12,
                           fontWeight: 600,
                           color: 'var(--text-primary)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          lineHeight: 1.35,
                         }}
                       >
                         {dom.title}
@@ -466,6 +456,8 @@ export function CraftStudioInspector({
                           fontSize: 11,
                           color: 'var(--text-muted)',
                           whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                          marginTop: 1,
                         }}
                       >
                         {dom.mapped}/{dom.total}
